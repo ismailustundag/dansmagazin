@@ -82,6 +82,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Bilet QR kodlarını okutmak için kamera erişimi gerekir.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Yakındaki etkinlikleri göstermek ve etkinlik konumlarına yönlendirmeyi kolaylaştırmak için konum erişimi kullanılır.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Etkinlik kapak fotoğrafı seçebilmek için galeri erişimi gerekir.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
