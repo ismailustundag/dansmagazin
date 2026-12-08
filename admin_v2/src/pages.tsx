@@ -6,7 +6,9 @@ import {
   Bell,
   CalendarCheck,
   Check,
+  ChevronDown,
   ClipboardCopy,
+  CreditCard,
   Eye,
   EyeOff,
   ListFilter,
@@ -15,6 +17,7 @@ import {
   RefreshCw,
   Search,
   Send,
+  ShoppingCart,
   TicketCheck,
   Trash2,
   UserRoundCheck,
@@ -50,6 +53,10 @@ type OverviewData = {
     event_photo_rows: number
     face_match_rows: number
   }
+}
+
+function currency(value: number, code = 'TRY') {
+  return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: code, maximumFractionDigits: 2 }).format(value || 0)
 }
 
 function useAction(action: string, invalidates: string[], successMessage = 'İşlem başarıyla tamamlandı.') {
@@ -139,10 +146,14 @@ export function OverviewPage() {
 
 export function EventsPage() {
   const [q, setQ] = useState('')
-  const [status, setStatus] = useState('active')
+  const requestedStatus = new URLSearchParams(window.location.search).get('status')
+  const initialStatus = ['active', 'inactive', 'pending', 'expired', 'all'].includes(requestedStatus || '')
+    ? requestedStatus as string
+    : 'active'
+  const [status, setStatus] = useState(initialStatus)
   const query = useQuery({
     queryKey: ['events', q, status],
-    queryFn: () => api<{ items: EventItem[]; total: number }>(`/events?q=${encodeURIComponent(q)}&status=${status}`),
+    queryFn: () => api<{ items: EventItem[]; total: number; counts: Record<string, number> }>(`/events?q=${encodeURIComponent(q)}&status=${status}`),
   })
   const activeAction = useAction('event-active', ['events', 'overview'])
   const approveAction = useAction('event-approve', ['events', 'overview'], 'Etkinlik onaylandı ve aktif duruma alındı.')
@@ -170,6 +181,14 @@ export function EventsPage() {
       deleteAction.mutate({ id: event.id })
     }
   }
+  const sourceUrl = (event: EventItem) => event.admin_note?.match(/https?:\/\/\S+/)?.[0] || ''
+  const filterLabels: Record<string, string> = {
+    active: 'Aktif',
+    inactive: 'Pasif',
+    pending: 'Bekleyen',
+    expired: 'Geçmiş',
+    all: 'Tümü',
+  }
 
   return (
     <>
@@ -189,20 +208,14 @@ export function EventsPage() {
           <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Ad, şehir veya ID ara" />
         </label>
         <div className="segmented" aria-label="Etkinlik durumu">
-          {[
-            ['active', 'Aktif'],
-            ['inactive', 'Pasif'],
-            ['pending', 'Bekleyen'],
-            ['expired', 'Geçmiş'],
-            ['all', 'Tümü'],
-          ].map(([value, label]) => (
+          {Object.entries(filterLabels).map(([value, label]) => (
             <button
               type="button"
               className={status === value ? 'active' : ''}
               key={value}
               onClick={() => setStatus(value)}
             >
-              {label}
+              {label}{query.data?.counts ? ` (${query.data.counts[value] || 0})` : ''}
             </button>
           ))}
         </div>
@@ -231,6 +244,12 @@ export function EventsPage() {
                       <td data-label="Etkinlik">
                         <strong>{event.event_name || `Etkinlik #${event.id}`}</strong>
                         <small>#{event.id} · {event.organizer_name || event.submitter_name || 'Organizatör yok'}</small>
+                        {event.status === 'pending' && event.description && (
+                          <small className="pending-summary">{event.description}</small>
+                        )}
+                        {event.status === 'pending' && sourceUrl(event) && (
+                          <a className="source-link" href={sourceUrl(event)} target="_blank" rel="noreferrer">Kaynak paylaşımı aç</a>
+                        )}
                       </td>
                       <td data-label="Tarih">{formatDate(event.start_at)}</td>
                       <td data-label="Konum">{[event.city, event.venue].filter(Boolean).join(' · ') || '-'}</td>
@@ -248,9 +267,15 @@ export function EventsPage() {
                         )}
                       </td>
                       <td data-label="İşlemler" className="actions-cell">
-                        <a className="icon-button" title="Düzenle" href={`/admin-v2/events/${event.id}`}>
-                          <Pencil size={17} />
-                        </a>
+                        {event.status === 'pending' ? (
+                          <a className="secondary-button compact-button" href={`/admin-v2/events/${event.id}?from=pending`}>
+                            <Pencil size={17} />İncele
+                          </a>
+                        ) : (
+                          <a className="icon-button" title="Düzenle" href={`/admin-v2/events/${event.id}?from=${status}`}>
+                            <Pencil size={17} />
+                          </a>
+                        )}
                         {(event.status === 'approved' || event.status === 'expired') && (
                           <a
                             className="icon-button"
@@ -262,11 +287,11 @@ export function EventsPage() {
                         )}
                         {event.status === 'pending' ? (
                           <>
-                            <button className="icon-button success bordered" type="button" title="Onayla" onClick={() => approve(event)}>
-                              <Check size={17} />
+                            <button className="primary-button compact-button" type="button" onClick={() => approve(event)} disabled={approveAction.isPending || rejectAction.isPending}>
+                              <Check size={17} />Onayla
                             </button>
-                            <button className="icon-button danger bordered" type="button" title="Reddet" onClick={() => reject(event)}>
-                              <XCircle size={17} />
+                            <button className="danger-button compact-button" type="button" onClick={() => reject(event)} disabled={approveAction.isPending || rejectAction.isPending}>
+                              <XCircle size={17} />Reddet
                             </button>
                           </>
                         ) : event.status === 'approved' ? (
@@ -279,12 +304,16 @@ export function EventsPage() {
                             {event.event_is_active ? <EyeOff size={17} /> : <Eye size={17} />}
                           </button>
                         ) : null}
-                        <button className="icon-button" type="button" title="Kopyala" onClick={() => copy(event)}>
-                          <ClipboardCopy size={17} />
-                        </button>
-                        <button className="icon-button danger" type="button" title="Sil" onClick={() => remove(event)}>
-                          <Trash2 size={17} />
-                        </button>
+                        {event.status !== 'pending' && (
+                          <>
+                            <button className="icon-button" type="button" title="Kopyala" onClick={() => copy(event)}>
+                              <ClipboardCopy size={17} />
+                            </button>
+                            <button className="icon-button danger" type="button" title="Sil" onClick={() => remove(event)}>
+                              <Trash2 size={17} />
+                            </button>
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -657,6 +686,176 @@ export function StorePage() {
                 </tbody>
               </table>
             </div>
+          </Section>
+        </>
+      )}
+    </>
+  )
+}
+
+type CommerceVariation = {
+  id: number
+  name?: string
+  price?: number | string
+  currency?: string
+  is_active?: boolean
+}
+
+type CommerceProduct = {
+  id: number
+  name?: string
+  source_type?: string
+  event_submission_id?: number | null
+  is_active?: boolean
+  variations?: CommerceVariation[]
+}
+
+type CommerceOrder = {
+  invoice_id: string
+  amount?: number
+  currency?: string
+  status?: string
+  customer_email?: string
+  provider_status?: string
+  created_at?: string
+}
+
+type SalesData = { products: CommerceProduct[]; orders: CommerceOrder[] }
+
+function commercePriceRange(variations: CommerceVariation[]) {
+  const prices = variations
+    .map((variation) => Number(variation.price))
+    .filter((value) => Number.isFinite(value))
+  if (!prices.length) return 'Fiyat girilmemiş'
+  const code = variations.find((variation) => variation.currency)?.currency || 'TRY'
+  const minimum = Math.min(...prices)
+  const maximum = Math.max(...prices)
+  return minimum === maximum ? currency(minimum, code) : `${currency(minimum, code)} – ${currency(maximum, code)}`
+}
+
+export function SalesPage() {
+  const query = useQuery({ queryKey: ['sales'], queryFn: () => api<SalesData>('/sales') })
+  const state = useAction('commerce-product-state', ['sales'], 'Ürün satış durumu güncellendi.')
+  const price = useAction('commerce-variation-price', ['sales'], 'Varyasyon fiyatı güncellendi.')
+  return (
+    <>
+      <PageHeader title="Satış ve Siparişler" description="Ortak web ve uygulama kataloğunu, fiyatları ve ödeme siparişlerini yönetin." />
+      {query.isLoading && <LoadingState label="Satış verileri yükleniyor" />}
+      {query.error && <ErrorState error={query.error} retry={() => query.refetch()} />}
+      {query.data && (
+        <>
+          <Section title={`Ortak katalog · ${query.data.products.length}`} description="Buradaki satış durumu web sitesi ve uygulama mağazasında birlikte kullanılır.">
+            <div className="dense-list">
+              {query.data.products.map((product) => {
+                const variations = product.variations || []
+                return (
+                <article className="item-panel commerce-product" key={product.id}>
+                  <div className="commerce-product-head">
+                    <div>
+                      <strong>{product.name || `Ürün #${product.id}`}</strong>
+                      <span>{product.source_type || 'internal'} · {variations.length} fiyat seçeneği</span>
+                    </div>
+                    <div className="item-actions">
+                      <StatusBadge tone={product.is_active ? 'success' : 'warning'}>{product.is_active ? 'Satışta' : 'Taslak'}</StatusBadge>
+                      <button className="secondary-button compact-button" type="button" disabled={state.isPending} onClick={() => state.mutate({ id: product.id, active: !product.is_active })}>
+                        {product.is_active ? 'Satışı kapat' : 'Satışa aç'}
+                      </button>
+                    </div>
+                  </div>
+                  <details className="commerce-variation-disclosure">
+                    <summary>
+                      <div>
+                        <strong>Fiyat seçenekleri</strong>
+                        <span>{variations.length ? `${variations.length} seçenek · ${commercePriceRange(variations)}` : 'Henüz fiyat seçeneği yok'}</span>
+                      </div>
+                      <span className="commerce-disclosure-action">
+                        {variations.length ? 'Fiyatları yönet' : 'Detayları aç'}
+                        <ChevronDown size={18} aria-hidden="true" />
+                      </span>
+                    </summary>
+                    <div className="commerce-variations">
+                      {variations.map((variation) => {
+                        const variationName = variation.name || `Seçenek #${variation.id}`
+                        return (
+                        <form key={variation.id} className="inline-form commerce-price-form" onSubmit={(event) => {
+                          event.preventDefault()
+                          const data = new FormData(event.currentTarget)
+                          price.mutate({ variation_id: variation.id, price: Number(data.get('price') || 0) })
+                        }}>
+                          <div className="commerce-variation-name" title={variationName}><strong>{variationName}</strong></div>
+                          <label className="commerce-price-field"><span>Fiyat</span><input aria-label={`${variationName} fiyatı`} name="price" type="number" min="0" step="0.01" defaultValue={Number(variation.price || 0)} /></label>
+                          <button className="icon-button bordered" type="submit" title={`${variationName} fiyatını kaydet`}><Check size={17} /></button>
+                        </form>
+                        )
+                      })}
+                    </div>
+                  </details>
+                </article>
+                )
+              })}
+              {!query.data.products.length && <EmptyState label="Ortak katalogda ürün yok" />}
+            </div>
+          </Section>
+          <Section title={`Siparişler · ${query.data.orders.length}`}>
+            <div className="responsive-table">
+              <table>
+                <thead><tr><th>Sipariş</th><th>Müşteri</th><th>Tutar</th><th>Durum</th><th>Tarih</th></tr></thead>
+                <tbody>{query.data.orders.map((order) => (
+                  <tr key={order.invoice_id}>
+                    <td data-label="Sipariş"><strong>{order.invoice_id}</strong></td>
+                    <td data-label="Müşteri">{order.customer_email || '-'}</td>
+                    <td data-label="Tutar">{currency(Number(order.amount || 0), order.currency || 'TRY')}</td>
+                    <td data-label="Durum"><StatusBadge tone={['paid', 'completed', 'processing'].includes(String(order.status).toLowerCase()) ? 'success' : 'warning'}>{order.status || order.provider_status || '-'}</StatusBadge></td>
+                    <td data-label="Tarih">{formatDate(order.created_at)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </Section>
+        </>
+      )}
+    </>
+  )
+}
+
+type PaymentData = {
+  provider: string
+  configured: boolean
+  environment: 'live' | 'test'
+  currency: string
+  return_url: string
+  cancel_url: string
+  credentials: { app_id: boolean; app_secret: boolean; merchant_key: boolean }
+  stats: { total: number; paid: number; pending: number; failed: number; paid_amount: number; last_activity_at?: string | null }
+}
+
+export function PaymentsPage() {
+  const query = useQuery({ queryKey: ['payments'], queryFn: () => api<PaymentData>('/payments') })
+  return (
+    <>
+      <PageHeader title="Ödeme Entegrasyonu" description="Halk Öde / Halklink bağlantısının güvenli durum ekranı. Gizli anahtarlar panelde gösterilmez." actions={<button className="icon-button bordered" type="button" title="Yenile" onClick={() => query.refetch()}><RefreshCw size={18} /></button>} />
+      {query.isLoading && <LoadingState label="Ödeme bağlantısı kontrol ediliyor" />}
+      {query.error && <ErrorState error={query.error} retry={() => query.refetch()} />}
+      {query.data && (
+        <>
+          <div className="report-grid">
+            <div className="report-tile"><CreditCard size={19} /><span>Bağlantı</span><strong>{query.data.configured ? 'Hazır' : 'Eksik'}</strong></div>
+            <div className="report-tile"><ShoppingCart size={19} /><span>Başarılı işlem</span><strong>{query.data.stats.paid}</strong></div>
+            <div className="report-tile"><span>Bekleyen</span><strong>{query.data.stats.pending}</strong></div>
+            <div className="report-tile"><span>Başarısız / iptal</span><strong>{query.data.stats.failed}</strong></div>
+            <div className="report-tile"><span>Tahsilat</span><strong>{currency(query.data.stats.paid_amount, query.data.currency)}</strong></div>
+          </div>
+          <Section title="Sağlayıcı durumu">
+            <dl className="definition-list">
+              <div><dt>Sağlayıcı</dt><dd>{query.data.provider}</dd></div>
+              <div><dt>Ortam</dt><dd><StatusBadge tone={query.data.environment === 'live' ? 'success' : 'warning'}>{query.data.environment === 'live' ? 'Canlı' : 'Test'}</StatusBadge></dd></div>
+              <div><dt>Kimlik bilgileri</dt><dd><StatusBadge tone={Object.values(query.data.credentials).every(Boolean) ? 'success' : 'danger'}>{Object.values(query.data.credentials).every(Boolean) ? 'Eksiksiz' : 'Eksik alan var'}</StatusBadge></dd></div>
+              <div><dt>Toplam işlem</dt><dd>{query.data.stats.total}</dd></div>
+              <div><dt>Son hareket</dt><dd>{formatDate(query.data.stats.last_activity_at || undefined)}</dd></div>
+            </dl>
+          </Section>
+          <Section title="Güvenli dönüş adresleri" description="Bu adresler ödeme sağlayıcısında tanımlı değerlerle aynı olmalıdır.">
+            <dl className="definition-list"><div><dt>Başarılı / dönüş</dt><dd className="break-all">{query.data.return_url}</dd></div><div><dt>İptal</dt><dd className="break-all">{query.data.cancel_url}</dd></div></dl>
           </Section>
         </>
       )}

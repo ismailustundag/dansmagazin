@@ -162,6 +162,50 @@ class AdminV2RouterTest(unittest.TestCase):
         self.assertEqual(self.calls[-1]["path"], "/events/manage/items/42")
         self.assertEqual(self.calls[-1]["method"], "DELETE")
 
+    def test_sales_combines_catalog_and_payment_orders(self):
+        self.admin_responses["/admin/commerce/products"] = {
+            "items": [{"id": 3, "name": "Festival", "is_active": True, "variations": []}]
+        }
+        self.bearer_responses["/payments/halkode/admin-orders"] = {
+            "orders": [{"invoice_id": "DM-1", "status": "paid", "amount": 100}]
+        }
+        response = self.client.get("/admin/api/v2/sales")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["products"][0]["id"], 3)
+        self.assertEqual(response.json()["orders"][0]["invoice_id"], "DM-1")
+
+    def test_payment_status_is_proxied_without_credentials(self):
+        self.bearer_responses["/payments/halkode/admin-status"] = {
+            "provider": "Halk Öde / Halklink",
+            "configured": True,
+            "credentials": {"app_id": True, "app_secret": True, "merchant_key": True},
+            "stats": {"total": 5},
+        }
+        response = self.client.get("/admin/api/v2/payments")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["configured"])
+        self.assertNotIn("app_secret_value", response.json())
+
+    def test_commerce_actions_use_admin_catalog_contract(self):
+        response = self.client.post(
+            "/admin/api/v2/actions/commerce-product-state",
+            json={"id": 3, "active": False},
+            headers={"X-DMZ-Request": "admin-v2"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.calls[-1]["path"], "/admin/commerce/products/3")
+        self.assertEqual(self.calls[-1]["method"], "PATCH")
+        self.assertEqual(self.calls[-1]["data"], {"is_active": False})
+
+        response = self.client.post(
+            "/admin/api/v2/actions/commerce-variation-price",
+            json={"variation_id": 9, "price": 750},
+            headers={"X-DMZ-Request": "admin-v2"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.calls[-1]["path"], "/admin/commerce/variations/9")
+        self.assertEqual(self.calls[-1]["data"], {"price": 750.0})
+
     def test_event_guest_and_scan_actions_use_existing_contracts(self):
         cases = [
             (
@@ -349,6 +393,20 @@ class AdminV2RouterTest(unittest.TestCase):
         self.assertEqual(response.json()["items"][0]["id"], 42)
         self.assertEqual(response.json()["items"][0]["event_name"], "Vişnelik Dans Gecesi")
 
+    def test_event_list_returns_counts_for_status_tabs(self):
+        self.admin_items = [
+            {"submission_id": 1, "name": "Aktif", "status": "approved", "event_is_active": True},
+            {"submission_id": 2, "name": "Pasif", "status": "approved", "event_is_active": False},
+            {"submission_id": 3, "name": "Bekleyen", "status": "pending", "event_is_active": False},
+            {"submission_id": 4, "name": "Geçmiş", "status": "expired", "event_is_active": False},
+        ]
+        response = self.client.get("/admin/api/v2/events?status=pending")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["counts"],
+            {"active": 1, "inactive": 1, "pending": 1, "expired": 1, "all": 4},
+        )
+
     def test_event_list_is_sorted_by_nearest_date_with_undated_items_last(self):
         self.admin_items = [
             {"submission_id": 3, "name": "Uzak", "status": "approved", "event_is_active": True, "start_at": "2026-08-20T20:00:00"},
@@ -377,6 +435,79 @@ class AdminV2RouterTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.calls[-1]["kind"], "form")
         self.assertEqual(self.calls[-1]["data"], {"admin_note": "Uygun"})
+
+    def test_news_import_accepts_service_bearer_and_forwards_json(self):
+        self.client.cookies.clear()
+        self.bearer_responses["/news/import"] = {
+            "id": 123,
+            "status": "pending",
+            "url": "https://foto.dansmagazin.net/admin-v2/news/123",
+        }
+        response = self.client.post(
+            "/admin-v2/api/news/import",
+            json={
+                "external_id": "alert-123",
+                "source_url": "https://example.com/story",
+                "source_language": "en",
+                "title_tr": "Dans haberi",
+                "body_tr": "Turkce haber metni zorunludur.",
+            },
+            headers={"Authorization": "Bearer automation-token"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["id"], 123)
+        self.assertEqual(self.calls[-1]["path"], "/news/import")
+        self.assertEqual(self.calls[-1]["token"], "automation-token")
+        self.assertEqual(self.calls[-1]["data"]["external_id"], "alert-123")
+
+    def test_news_import_accepts_existing_admin_session(self):
+        self.bearer_responses["/news/import"] = {"id": 124, "status": "draft", "url": "/admin-v2/news/124"}
+        response = self.client.post(
+            "/admin/api/v2/news/import",
+            json={
+                "external_id": "alert-124",
+                "source_url": "https://example.com/second-story",
+                "source_language": "tr",
+                "title_tr": "Yeni haber",
+                "body_tr": "Yeterince uzun Turkce haber metni.",
+            },
+            headers={"X-DMZ-Request": "admin-v2"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.calls[-1]["token"], "valid-session")
+
+    def test_news_import_requires_bearer_or_admin_session(self):
+        self.client.cookies.clear()
+        response = self.client.post(
+            "/admin-v2/api/news/import",
+            json={"external_id": "missing-auth"},
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(self.calls, [])
+
+    def test_news_import_patch_forwards_to_existing_item(self):
+        self.client.cookies.clear()
+        self.bearer_responses["/news/import/123"] = {
+            "id": 123,
+            "status": "pending",
+            "url": "https://foto.dansmagazin.net/admin-v2/news/123",
+            "updated": True,
+        }
+        response = self.client.patch(
+            "/admin-v2/api/news/import/123",
+            json={
+                "external_id": "alert-123",
+                "source_url": "https://example.com/story",
+                "source_language": "en",
+                "title_tr": "Guncellenen haber",
+                "body_tr": "Yeterince uzun guncellenmis Turkce haber metni.",
+            },
+            headers={"Authorization": "Bearer automation-token"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["updated"])
+        self.assertEqual(self.calls[-1]["path"], "/news/import/123")
+        self.assertEqual(self.calls[-1]["method"], "PATCH")
 
     def test_notification_contract_always_has_explicit_target(self):
         response = self.client.post(

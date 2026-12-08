@@ -23,6 +23,10 @@ export type EventItem = {
   event_is_active?: boolean
   organizer_name?: string
   submitter_name?: string
+  cover_url?: string
+  admin_note?: string
+  source_type?: string
+  source_ref?: string
   repeat_weekly?: boolean
   repeat_weekday?: number | null
   active_ticket_count?: number

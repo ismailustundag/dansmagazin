@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -52,6 +54,37 @@ def build_admin_v2_router(
         if not result.get("ok"):
             raise HTTPException(status_code=502, detail=str(result.get("error") or fallback))
         return result.get("data") or {}
+
+    def unwrap_import(result: Dict[str, Any]) -> Any:
+        if result.get("ok"):
+            return result.get("data") or {}
+        raw = str(result.get("error") or "Haber aktarilamadi")
+        match = re.match(r"HTTP\s+(\d+):\s*(.*)", raw, flags=re.DOTALL)
+        if not match:
+            raise HTTPException(status_code=502, detail=raw)
+        status_code = int(match.group(1))
+        body = match.group(2).strip()
+        try:
+            parsed = json.loads(body)
+            detail = str(parsed.get("detail") or body) if isinstance(parsed, dict) else body
+        except (TypeError, ValueError):
+            detail = body
+        if status_code < 400 or status_code > 499:
+            status_code = 502
+        raise HTTPException(status_code=status_code, detail=detail[:700])
+
+    def news_import_token(request: Request) -> str:
+        authorization = (request.headers.get("authorization") or "").strip()
+        if authorization:
+            if not authorization.lower().startswith("bearer "):
+                raise HTTPException(status_code=401, detail="Bearer token gerekli")
+            token = authorization.split(" ", 1)[1].strip()
+            if not token:
+                raise HTTPException(status_code=401, detail="Bearer token bos")
+            return token
+        require_account(request)
+        require_same_origin(request)
+        return session_token(request)
 
     def bearer(request: Request, path: str, method: str = "GET", payload: Optional[Dict[str, Any]] = None) -> Any:
         return unwrap(
@@ -387,6 +420,23 @@ def build_admin_v2_router(
         require_account(request)
         data = unwrap(admin_call("/admin/events/items?limit=300", method="GET"), "Etkinlikler alinamadi")
         items = [normalize_event(item) for item in (data.get("items") or [])]
+        counts = {
+            "active": sum(
+                1
+                for item in items
+                if str(item.get("status") or "").lower() == "approved"
+                and bool(item.get("event_is_active", True))
+            ),
+            "inactive": sum(
+                1
+                for item in items
+                if str(item.get("status") or "").lower() == "approved"
+                and not bool(item.get("event_is_active", True))
+            ),
+            "pending": sum(1 for item in items if str(item.get("status") or "").lower() == "pending"),
+            "expired": sum(1 for item in items if str(item.get("status") or "").lower() == "expired"),
+            "all": len(items),
+        }
         needle = q.strip().lower()
         normalized_status = status.strip().lower()
         if normalized_status != "all":
@@ -416,7 +466,7 @@ def build_admin_v2_router(
                 or needle == str(item.get("id") or "")
             ]
         items = sort_events(items, descending=normalized_status == "expired")
-        return {"items": items, "total": len(items)}
+        return {"items": items, "total": len(items), "counts": counts}
 
     @router.get("/admin/api/v2/events/{item_id}")
     def event_detail(request: Request, item_id: int):
@@ -728,6 +778,62 @@ def build_admin_v2_router(
             )
         return unwrap(result, "Haber olusturulamadi")
 
+    @router.post("/admin-v2/api/news/import")
+    @router.post("/admin/api/v2/news/import")
+    async def import_news(request: Request):
+        token = news_import_token(request)
+        content_type = (request.headers.get("content-type") or "").lower()
+        if content_type.startswith("application/json"):
+            try:
+                payload = await request.json()
+            except (json.JSONDecodeError, ValueError) as exc:
+                raise HTTPException(status_code=400, detail="Gecersiz JSON") from exc
+            if not isinstance(payload, dict):
+                raise HTTPException(status_code=400, detail="JSON nesnesi gerekli")
+            result = bearer_call("/news/import", token, method="POST", json_data=payload)
+            return unwrap_import(result)
+        if content_type.startswith("multipart/form-data") or content_type.startswith("application/x-www-form-urlencoded"):
+            form = await request.form()
+            fields: Dict[str, Any] = {}
+            files = []
+            for key, value in form.multi_items():
+                if key == "cover_image" and hasattr(value, "read"):
+                    content = await value.read()
+                    await value.close()
+                    if len(content) > 8 * 1024 * 1024:
+                        raise HTTPException(status_code=400, detail="Gorsel cok buyuk (max 8MB)")
+                    files.append(
+                        {
+                            "field": "cover_image",
+                            "filename": value.filename or "news-cover.jpg",
+                            "content_type": value.content_type or "application/octet-stream",
+                            "content": content,
+                        }
+                    )
+                elif key not in fields:
+                    fields[key] = str(value)
+            result = bearer_multipart_call("/news/import", token, fields=fields, files=files)
+            return unwrap_import(result)
+        raise HTTPException(status_code=415, detail="application/json veya multipart/form-data gerekli")
+
+    @router.patch("/admin-v2/api/news/import/{item_id}")
+    @router.put("/admin-v2/api/news/import/{item_id}")
+    @router.patch("/admin/api/v2/news/import/{item_id}")
+    @router.put("/admin/api/v2/news/import/{item_id}")
+    async def update_imported_news(request: Request, item_id: int):
+        token = news_import_token(request)
+        content_type = (request.headers.get("content-type") or "").lower()
+        if not content_type.startswith("application/json"):
+            raise HTTPException(status_code=415, detail="Guncelleme icin application/json gerekli")
+        try:
+            payload = await request.json()
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail="Gecersiz JSON") from exc
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="JSON nesnesi gerekli")
+        result = bearer_call(f"/news/import/{int(item_id)}", token, method=request.method, json_data=payload)
+        return unwrap_import(result)
+
     @router.post("/admin/api/v2/news/{item_id}")
     async def update_news(
         request: Request,
@@ -813,6 +919,28 @@ def build_admin_v2_router(
             "products": products.get("items") or [],
             "event_products": event_products,
         }
+
+    @router.get("/admin/api/v2/sales")
+    def sales(request: Request):
+        require_account(request)
+        token = session_token(request)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            catalog_future = pool.submit(admin_call, "/admin/commerce/products", method="GET")
+            orders_future = pool.submit(bearer_call, "/payments/halkode/admin-orders", token, method="GET")
+            catalog = unwrap(catalog_future.result(), "Satis urunleri alinamadi")
+            orders = unwrap(orders_future.result(), "Siparisler alinamadi")
+        return {
+            "products": catalog.get("items") or [],
+            "orders": orders.get("orders") or [],
+        }
+
+    @router.get("/admin/api/v2/payments")
+    def payments(request: Request):
+        require_account(request)
+        return unwrap(
+            bearer_call("/payments/halkode/admin-status", session_token(request), method="GET"),
+            "Odeme entegrasyonu okunamadi",
+        )
 
     @router.get("/admin/api/v2/polls")
     def polls(request: Request):
@@ -963,6 +1091,25 @@ def build_admin_v2_router(
             result = bearer_call(f"/events/manage/items/{item_id}/copy", token, method="POST", json_data={})
         elif action == "event-delete":
             result = bearer_call(f"/events/manage/items/{item_id}", token, method="DELETE")
+        elif action == "commerce-product-state":
+            result = admin_call(
+                f"/admin/commerce/products/{item_id}",
+                method="PATCH",
+                data={"is_active": bool(payload.get("active"))},
+            )
+        elif action == "commerce-variation-price":
+            variation_id = int(payload.get("variation_id") or 0)
+            if variation_id <= 0:
+                raise HTTPException(status_code=400, detail="Gecersiz varyasyon")
+            try:
+                price = float(payload.get("price"))
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=400, detail="Gecersiz fiyat")
+            result = admin_call(
+                f"/admin/commerce/variations/{variation_id}",
+                method="PATCH",
+                data={"price": price},
+            )
         elif action == "event-guest-import":
             result = bearer_call(
                 f"/events/manage/items/{item_id}/invitees/import-guest-list",

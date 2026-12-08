@@ -36,6 +36,7 @@ const overview = {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('admin-language', 'tr'))
   await page.route('**/admin/api/v2/me', async (route) => {
     await route.fulfill({
       contentType: 'application/json',
@@ -157,6 +158,31 @@ test.beforeEach(async ({ page }) => {
       }),
     })
   })
+  await page.route('**/admin/api/v2/sales', async (route) => {
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        products: [{ id: 3, name: 'Ankara Dans Festivali', source_type: 'event', is_active: true, variations: [
+          { id: 9, name: 'Fullpass', price: 6000, currency: 'TRY', is_active: true },
+          { id: 10, name: 'Oda + Fullpass · 2 Gece · 1 Kişilik Oda', price: 17000, currency: 'TRY', is_active: true },
+          { id: 11, name: 'Oda + Fullpass · 4 Gece · 4 Kişilik Oda', price: 15000, currency: 'TRY', is_active: true },
+        ] }],
+        orders: [{ invoice_id: 'DM-2026-1', amount: 6000, currency: 'TRY', status: 'paid', customer_email: 'buyer@example.com', created_at: '2026-11-04T10:00:00Z' }],
+      }),
+    })
+  })
+  await page.route('**/admin/api/v2/payments', async (route) => {
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        provider: 'Halk Öde / Halklink', configured: true, environment: 'live', currency: 'TRY',
+        return_url: 'https://api2.dansmagazin.net/payments/halkode/return',
+        cancel_url: 'https://api2.dansmagazin.net/payments/halkode/return',
+        credentials: { app_id: true, app_secret: true, merchant_key: true },
+        stats: { total: 12, paid: 9, pending: 2, failed: 1, paid_amount: 7250, last_activity_at: '2026-11-04T10:00:00Z' },
+      }),
+    })
+  })
 })
 
 for (const viewport of [
@@ -195,7 +221,7 @@ for (const viewport of [
 test('event actions use a real event id', async ({ page }) => {
   await page.goto('/admin-v2/events')
   const edit = page.getByRole('link', { name: 'Düzenle' })
-  await expect(edit).toHaveAttribute('href', '/admin-v2/events/242')
+  await expect(edit).toHaveAttribute('href', '/admin-v2/events/242?from=active')
   await expect(page.getByText('Etkinlik #undefined')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Pasife al' })).toBeEnabled()
   await expect(page.getByRole('button', { name: 'Kopyala' })).toBeEnabled()
@@ -249,6 +275,7 @@ test('pending event can be approved from the event list', async ({ page }) => {
   await page.goto('/admin-v2/events')
   await page.getByRole('button', { name: 'Bekleyen' }).click()
   await expect(page.getByText('Onay bekliyor')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'İncele' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Onayla' })).toBeEnabled()
   await expect(page.getByRole('button', { name: 'Reddet' })).toBeEnabled()
   await page.getByRole('button', { name: 'Onayla' }).click()
@@ -274,7 +301,7 @@ test('event save sends the selected weekly repeat day', async ({ page }) => {
   await page.getByRole('button', { name: 'Kaydet' }).click()
   await expect.poll(() => submittedBody).toContain('name="repeat_weekly"\r\n\r\n1')
   expect(submittedBody).toContain('name="repeat_weekday"\r\n\r\n4')
-  await expect(page.getByRole('status')).toContainText('Etkinlik kaydedildi.')
+  await expect(page.getByRole('status').filter({ hasText: 'Etkinlik kaydedildi.' })).toBeVisible()
 })
 
 test('list actions show global success feedback', async ({ page }) => {
@@ -295,6 +322,32 @@ test('notification target is selected from live content', async ({ page }) => {
   await page.getByLabel('Yönlendirme hedefi').selectOption('/events/242')
   await expect(page.locator('input[name="route"]')).toHaveValue('/events/242')
   await page.screenshot({ path: 'artifacts/notifications-target-mobile.png', fullPage: true })
+})
+
+for (const route of [
+  { path: '/admin-v2/sales', heading: 'Satış ve Siparişler', text: 'Ankara Dans Festivali' },
+  { path: '/admin-v2/payments', heading: 'Ödeme Entegrasyonu', text: 'Halk Öde / Halklink' },
+]) {
+  test(`${route.path} is usable on mobile`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(route.path)
+    await expect(page.getByRole('heading', { name: route.heading })).toBeVisible()
+    await expect(page.getByText(route.text).first()).toBeVisible()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(1)
+    await page.screenshot({ path: `artifacts/${route.path.split('/').pop()}-mobile.png`, fullPage: true })
+  })
+}
+
+test('sales variations stay compact until explicitly opened', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/admin-v2/sales')
+  const disclosure = page.locator('.commerce-variation-disclosure')
+  await expect(disclosure).not.toHaveAttribute('open', '')
+  await expect(page.getByLabel('Fullpass fiyatı')).not.toBeVisible()
+  await disclosure.locator('summary').click()
+  await expect(page.getByLabel('Fullpass fiyatı')).toBeVisible()
+  await expect(page.getByText('3 seçenek · ₺6.000,00 – ₺17.000,00')).toBeVisible()
 })
 
 for (const route of [

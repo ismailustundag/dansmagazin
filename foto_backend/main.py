@@ -875,13 +875,16 @@ def mobile_backend_admin_call(path: str, method: str = "GET", data: Optional[Dic
         return {"ok": False, "error": "MOBILE_ADMIN_TOKEN eksik"}
 
     url = f"{base}{path if path.startswith('/') else '/' + path}"
-    headers = {"x-admin-token": token}
+    headers = {"x-admin-token": token, "Accept": "application/json"}
     body_bytes = None
 
     if method.upper() == "POST":
         payload = urllib.parse.urlencode({k: "" if v is None else str(v) for k, v in (data or {}).items()})
         body_bytes = payload.encode("utf-8")
         headers["Content-Type"] = "application/x-www-form-urlencoded"
+    elif method.upper() in {"PATCH", "PUT"} and data is not None:
+        body_bytes = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        headers["Content-Type"] = "application/json"
 
     req = urllib.request.Request(url, data=body_bytes, headers=headers, method=method.upper())
     try:

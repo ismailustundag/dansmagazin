@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft, KeyRound, Plus, QrCode, Save, Search, TicketCheck, Trash2, UserMinus, UserPlus } from 'lucide-react'
+import { ArrowLeft, Check, KeyRound, Plus, QrCode, Save, Search, TicketCheck, Trash2, UserMinus, UserPlus, XCircle } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { api, apiForm, runAction } from './api'
@@ -71,6 +71,11 @@ export function weekdayFromDateInput(value: string) {
 export function EventFormPage({ itemId }: { itemId?: number }) {
   const formRef = useRef<HTMLFormElement>(null)
   const [activeLanguage, setActiveLanguage] = useState<'tr' | 'en' | 'es'>('tr')
+  const requestedReturnStatus = new URLSearchParams(window.location.search).get('from')
+  const returnStatus = ['active', 'inactive', 'pending', 'expired', 'all'].includes(requestedReturnStatus || '')
+    ? requestedReturnStatus
+    : 'active'
+  const eventsHref = `/admin-v2/events?status=${returnStatus}`
   const query = useQuery({
     queryKey: ['event', itemId],
     queryFn: () => api<EventItem & Record<string, unknown>>(`/events/${itemId}`),
@@ -78,7 +83,17 @@ export function EventFormPage({ itemId }: { itemId?: number }) {
   })
   const mutation = useMutation({
     mutationFn: (form: FormData) => apiForm(itemId ? `/events/${itemId}` : '/events', form),
-    onSuccess: () => redirectWithFeedback('/admin-v2/events', itemId ? 'Etkinlik kaydedildi.' : 'Etkinlik oluşturuldu.'),
+    onSuccess: () => redirectWithFeedback(eventsHref, itemId ? 'Etkinlik kaydedildi.' : 'Etkinlik oluşturuldu.'),
+    onError: showMutationError,
+  })
+  const approveMutation = useMutation({
+    mutationFn: () => runAction('event-approve', { id: itemId }),
+    onSuccess: () => redirectWithFeedback('/admin-v2/events?status=pending', 'Etkinlik onaylandı ve aktif duruma alındı.'),
+    onError: showMutationError,
+  })
+  const rejectMutation = useMutation({
+    mutationFn: (adminNote: string) => runAction('event-reject', { id: itemId, admin_note: adminNote }),
+    onSuccess: () => redirectWithFeedback('/admin-v2/events?status=pending', 'Etkinlik reddedildi.'),
     onError: showMutationError,
   })
   const { register, handleSubmit, reset, setValue, watch, formState } = useForm<EventForm>({
@@ -190,6 +205,16 @@ export function EventFormPage({ itemId }: { itemId?: number }) {
     }
     mutation.mutate(form)
   })
+  const approvePending = () => {
+    if (window.confirm(`${query.data?.event_name || 'Etkinlik'} onaylanıp aktif duruma alınsın mı?`)) {
+      approveMutation.mutate()
+    }
+  }
+  const rejectPending = () => {
+    const adminNote = window.prompt('Ret sebebini yazın:', '')
+    if (adminNote !== null) rejectMutation.mutate(adminNote.trim())
+  }
+  const pendingSourceUrl = query.data?.admin_note?.match(/https?:\/\/\S+/)?.[0] || ''
   if (itemId && query.isLoading) return <LoadingState label="Etkinlik yükleniyor" />
   if (query.error) return <ErrorState error={query.error} retry={() => query.refetch()} />
   return (
@@ -199,11 +224,29 @@ export function EventFormPage({ itemId }: { itemId?: number }) {
         description="Etkinlik bilgilerini tek ekranda yönetin."
         actions={
           <>
+            {itemId && query.data?.status === 'pending' && (
+              <>
+                <button className="primary-button" type="button" onClick={approvePending} disabled={approveMutation.isPending || rejectMutation.isPending}><Check size={17} />Onayla</button>
+                <button className="danger-button" type="button" onClick={rejectPending} disabled={approveMutation.isPending || rejectMutation.isPending}><XCircle size={17} />Reddet</button>
+              </>
+            )}
             {itemId && <a className="secondary-button" href={`/admin-v2/events/${itemId}/operations`}><TicketCheck size={17} />Bilet ve davetli</a>}
-            <a className="secondary-button" href="/admin-v2/events"><ArrowLeft size={17} />Etkinlikler</a>
+            <a className="secondary-button" href={eventsHref}><ArrowLeft size={17} />Etkinlikler</a>
           </>
         }
       />
+      {itemId && query.data?.status === 'pending' && (
+        <Section title="Aday inceleme" description="Bilgileri kaynak paylaşımla karşılaştırın; gerekiyorsa düzenleyip kaydettikten sonra onaylayın.">
+          <div className="review-source-row">
+            <StatusBadge tone="warning">Onay bekliyor</StatusBadge>
+            {pendingSourceUrl ? (
+              <a className="secondary-button" href={pendingSourceUrl} target="_blank" rel="noreferrer">Kaynak paylaşımı aç</a>
+            ) : (
+              <span className="muted-text">Kaynak bağlantısı bulunamadı.</span>
+            )}
+          </div>
+        </Section>
+      )}
       <Section title="Etkinlik bilgileri">
         <form ref={formRef} className="form-grid" onSubmit={submit}>
           <input type="hidden" {...register('event_name')} />
