@@ -29,7 +29,7 @@ from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from app.utils import get_db_connection, display_name
-from app.ticket_email import send_ticket_emails_for_notifications
+from app.ticket_email import _adf_ticket_attendance_date, send_ticket_emails_for_notifications
 
 router = APIRouter(prefix="/events", tags=["Etkinlikler"])
 admin_router = APIRouter(prefix="/admin/events", tags=["Admin Etkinlikler"])
@@ -730,6 +730,18 @@ def init_event_submission_tables():
                 WHERE table_name='mobile_tickets' AND column_name='reward_cycle'
             ) THEN
                 ALTER TABLE mobile_tickets ADD COLUMN reward_cycle INTEGER;
+            END IF;
+            IF NOT EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_name='mobile_tickets' AND column_name='ticket_label'
+            ) THEN
+                ALTER TABLE mobile_tickets ADD COLUMN ticket_label TEXT;
+            END IF;
+            IF NOT EXISTS (
+                SELECT 1 FROM information_schema.columns
+                WHERE table_name='mobile_tickets' AND column_name='attendance_date'
+            ) THEN
+                ALTER TABLE mobile_tickets ADD COLUMN attendance_date TEXT;
             END IF;
         END$$;
         """
@@ -2794,6 +2806,8 @@ def _create_ticket_rows(
     woo_order_status: str,
     ticket_status: str,
     quantity: int,
+    ticket_label: str = "",
+    attendance_date: str = "",
 ) -> List[int]:
     qty = max(1, min(int(quantity), 20))
     cur = conn.cursor()
@@ -2803,8 +2817,8 @@ def _create_ticket_rows(
         cur.execute(
             """
             INSERT INTO mobile_tickets
-            (account_id, submission_id, event_slug, event_name, woo_order_id, woo_order_item_id, woo_order_status, qr_token, status, created_at, ticket_type)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'paid')
+            (account_id, submission_id, event_slug, event_name, woo_order_id, woo_order_item_id, woo_order_status, qr_token, status, created_at, ticket_type, ticket_label, attendance_date)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'paid',%s,%s)
             RETURNING id
             """,
             (
@@ -2818,6 +2832,8 @@ def _create_ticket_rows(
                 token,
                 (ticket_status or "payment_pending").strip(),
                 _iso_now(),
+                (ticket_label or "").strip(),
+                (attendance_date or "").strip(),
             ),
         )
         created_row = cur.fetchone() or {}
@@ -6778,6 +6794,12 @@ def admin_woo_order_paid(
                 continue
 
             to_create = qty - existing
+            ticket_label = str(li.get("name") or "").strip()
+            attendance_date = _adf_ticket_attendance_date(
+                ev.get("event_date") or ev.get("start_at") or "",
+                ticket_label,
+                event_name,
+            )
             created_ticket_ids = _create_ticket_rows(
                 conn,
                 account_id=account_id,
@@ -6789,6 +6811,8 @@ def admin_woo_order_paid(
                 woo_order_status=order_status,
                 ticket_status=ticket_status,
                 quantity=to_create,
+                ticket_label=ticket_label,
+                attendance_date=attendance_date,
             )
             created_count = len(created_ticket_ids)
             created_total += created_count

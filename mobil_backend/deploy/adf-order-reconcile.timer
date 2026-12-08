@@ -1,0 +1,11 @@
+[Unit]
+Description=Retry delivery of paid Ankara Dans Festivali orders
+
+[Timer]
+OnBootSec=90
+OnUnitInactiveSec=10min
+Persistent=true
+Unit=adf-order-reconcile.service
+
+[Install]
+WantedBy=timers.target

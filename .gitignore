@@ -39,6 +39,20 @@ admin_v2/.vite/
 admin_v2/coverage/
 admin_v2/artifacts/test-results/
 
+# Local reconciliation and visual verification artifacts
+/.bfest*
+/.commerce.live.py
+/.dm-modern.css
+/.dm-shop-general.js
+/.dm-shop-general.tmp
+/.dm-shop.js.tmp
+/.magaza.live.html
+/.main.live.py
+/.migrate_option_tree.py
+/.payments.live.py
+/admin_v2/artifacts/
+/artifacts/
+
 # Secrets / credentials
 **/.env
 **/.env.*

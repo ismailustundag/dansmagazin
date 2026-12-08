@@ -1,0 +1,13 @@
+[Unit]
+Description=Reconcile paid Ankara Dans Festivali orders with the festival panel
+After=network-online.target mobil-backend.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/mobil_backend
+EnvironmentFile=/home/ubuntu/mobil_backend/.env
+ExecStart=/home/ubuntu/mobil_backend/.venv/bin/python -m app.adf_order_reconcile
+TimeoutStartSec=240
+NoNewPrivileges=true
+PrivateTmp=true

@@ -83,6 +83,10 @@ SMTP_USERNAME = os.getenv("SMTP_USERNAME", os.getenv("EMAIL_USERNAME", "")).stri
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", os.getenv("EMAIL_PASSWORD", ""))
 SMTP_FROM = os.getenv("SMTP_FROM", os.getenv("EMAIL_FROM", "Dans Magazin <info@dansmagazin.net>")).strip()
 PUBLIC_SITE_BASE_URL = os.getenv("PUBLIC_SITE_BASE_URL", "https://dansmagazin.net").rstrip("/")
+PASSWORD_RESET_URL = os.getenv(
+    "PASSWORD_RESET_URL",
+    "https://api2.dansmagazin.net/auth/password-reset",
+).strip()
 DEFAULT_SYSTEM_FRIEND_EMAIL = os.getenv("DEFAULT_SYSTEM_FRIEND_EMAIL", "info@dansmagazin.net").strip().lower()
 DEFAULT_SYSTEM_FRIEND_NAME = os.getenv("DEFAULT_SYSTEM_FRIEND_NAME", "Dansmagazin").strip()
 
@@ -221,7 +225,8 @@ def _ensure_password_reset_table(conn):
 def _send_password_reset_email(email: str, token: str):
     if not SMTP_SERVER or not SMTP_USERNAME or not SMTP_PASSWORD:
         raise RuntimeError("SMTP ayarları eksik")
-    link = f"{PUBLIC_SITE_BASE_URL}/sifre-sifirla?token={token}"
+    separator = "&" if "?" in PASSWORD_RESET_URL else "?"
+    link = f"{PASSWORD_RESET_URL}{separator}token={token}"
     msg = EmailMessage()
     msg["Subject"] = "Dansmagazin şifre sıfırlama"
     msg["From"] = SMTP_FROM
@@ -1467,17 +1472,77 @@ async def register(payload: RegisterRequest, request: Request):
         if len(payload.password or "") < 6:
             raise HTTPException(status_code=400, detail='Şifre en az 6 karakter olmalı')
 
-        # 1) Woo/WP üzerinde kullanıcı oluştur
-        await _woo_create_customer(email=email, password=payload.password, name=name)
+        # Statik siteye geçişten sonra yerel hesap asıl kimlik kaynağıdır.
+        # Eski Woo hesabı varsa aynı e-posta ile ikinci hesap açılmasına izin verme.
+        conn = db_conn()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT id FROM accounts WHERE LOWER(email)=LOWER(%s) LIMIT 1", (email,))
+            if cur.fetchone():
+                raise HTTPException(
+                    status_code=409,
+                    detail="Bu e-posta zaten kayıtlı. Giriş yapın veya şifrenizi sıfırlayın.",
+                )
+        finally:
+            conn.close()
 
-        # 2) Aynı credentials ile WP login yapıp yerelde map/session oluştur
-        session = await login(
-            LoginRequest(
-                username_or_email=email,
-                password=payload.password,
-                remember_me=payload.remember_me,
+        legacy_customer = await _woo_find_customer_by_email(email)
+        if legacy_customer:
+            raise HTTPException(
+                status_code=409,
+                detail="Bu e-posta zaten kayıtlı. Giriş yapın veya şifrenizi sıfırlayın.",
             )
-        )
+
+        woo_customer: Optional[Dict[str, Any]] = None
+        try:
+            woo_customer = await _woo_create_customer(email=email, password=payload.password, name=name)
+        except HTTPException as exc:
+            if _is_existing_user_error(str(exc.detail)):
+                raise HTTPException(
+                    status_code=409,
+                    detail="Bu e-posta zaten kayıtlı. Giriş yapın veya şifrenizi sıfırlayın.",
+                ) from exc
+            logger.warning("register_woo_sync_skipped email=%s detail=%s", email, exc.detail)
+        except Exception as exc:
+            logger.warning("register_woo_sync_unavailable email=%s error=%s", email, exc)
+
+        conn = db_conn()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT id FROM accounts WHERE LOWER(email)=LOWER(%s) LIMIT 1", (email,))
+            if cur.fetchone():
+                raise HTTPException(
+                    status_code=409,
+                    detail="Bu e-posta zaten kayıtlı. Giriş yapın veya şifrenizi sıfırlayın.",
+                )
+            account_id = _upsert_local_account(conn, email, name, "customer", payload.password)
+            wp_user_id = None
+            if woo_customer and woo_customer.get("id") is not None:
+                try:
+                    wp_user_id = int(woo_customer["id"])
+                except (TypeError, ValueError):
+                    wp_user_id = None
+            _upsert_identity_map(conn, wp_user_id, account_id, "web_register", 100, "static_site_register")
+            _ensure_default_system_friendship(conn, account_id)
+            session_token, expires_at = _create_session(conn, account_id, payload.remember_me)
+            app_role, can_create_mobile_event = _get_account_permissions(conn, account_id)
+            conn.commit()
+            session = SessionResponse(
+                session_token=session_token,
+                expires_at=expires_at,
+                account_id=account_id,
+                email=email,
+                name=name,
+                wp_user_id=wp_user_id,
+                app_role=app_role,
+                can_create_mobile_event=can_create_mobile_event,
+            )
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
         _record_register_attempt(client_ip, email, name, "success", "")
         return session
     except HTTPException as exc:

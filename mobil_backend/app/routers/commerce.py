@@ -234,7 +234,8 @@ def public_legacy_visibility():
         cur = conn.cursor()
         cur.execute(
             """
-            SELECT legacy_woo_product_id, BOOL_OR(legacy_woo_is_active) AS is_active
+            SELECT legacy_woo_product_id,
+                   BOOL_OR(legacy_woo_is_active AND is_active) AS is_active
             FROM commerce_products
             WHERE NULLIF(legacy_woo_product_id, '') IS NOT NULL
             GROUP BY legacy_woo_product_id
@@ -400,16 +401,24 @@ def update_woo_product_state(
         raise HTTPException(status_code=400, detail="Geçersiz satış durumu")
     if not WOO_BASE_URL or not WOO_CONSUMER_KEY or not WOO_CONSUMER_SECRET:
         raise HTTPException(status_code=503, detail="WooCommerce bağlantısı yapılandırılmamış")
+    desired_status = "publish" if active else "draft"
+    source = "woocommerce"
     try:
         response = httpx.put(
             f"{WOO_BASE_URL}/wp-json/wc/v3/products/{int(product_id)}",
-            json={"status": "publish" if active else "draft"},
+            json={"status": desired_status},
             auth=(WOO_CONSUMER_KEY, WOO_CONSUMER_SECRET),
             timeout=20.0,
         )
-        response.raise_for_status()
-        row = response.json() if response.content else {}
-        woo_is_active = str(row.get("status") or "") == "publish"
+        if response.status_code in {404, 405, 410}:
+            # WordPress was retired after the static-site migration. In that
+            # case this control governs the retained static product snapshot.
+            source = "static_snapshot"
+            row = {"id": product_id, "status": desired_status}
+        else:
+            response.raise_for_status()
+            row = response.json() if response.content else {}
+        woo_is_active = str(row.get("status") or desired_status) == "publish"
         conn = get_db_connection()
         try:
             cur = conn.cursor()
@@ -428,6 +437,7 @@ def update_woo_product_state(
             "product_id": str(row.get("id") or product_id),
             "status": str(row.get("status") or ("publish" if active else "draft")),
             "is_active": woo_is_active,
+            "source": source,
         }
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(status_code=502, detail=f"WooCommerce ürün durumu güncellenemedi: {exc}")
@@ -560,7 +570,10 @@ def update_product(
     conn = get_db_connection()
     try:
         cur = conn.cursor()
-        cur.execute("SELECT source_type, is_active FROM commerce_products WHERE id=%s", (int(product_id),))
+        cur.execute(
+            "SELECT source_type, is_active, legacy_woo_product_id FROM commerce_products WHERE id=%s",
+            (int(product_id),),
+        )
         existing = cur.fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Ürün bulunamadı")
@@ -593,6 +606,16 @@ def update_product(
         row = cur.fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Ürün bulunamadı")
+        legacy_woo_product_id = str(existing.get("legacy_woo_product_id") or "").strip()
+        if "is_active" in fields and legacy_woo_product_id:
+            cur.execute(
+                """
+                UPDATE commerce_products
+                SET legacy_woo_is_active=%s, updated_at=NOW()
+                WHERE legacy_woo_product_id=%s
+                """,
+                (fields["is_active"], legacy_woo_product_id),
+            )
         conn.commit()
         return {"ok": True, "product": row}
     except HTTPException:

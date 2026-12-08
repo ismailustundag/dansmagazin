@@ -8,8 +8,10 @@ import base64
 import hashlib
 import hmac
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from io import BytesIO
+from threading import Lock
 from typing import Any, Dict, List, Optional
 from urllib import error as url_error
 from urllib import request as url_request
@@ -64,6 +66,8 @@ SYSTEM_SENDER_ACCOUNT_ID = int((os.getenv("SYSTEM_SENDER_ACCOUNT_ID", "0") or "0
 SYSTEM_SENDER_EMAIL = (os.getenv("SYSTEM_SENDER_EMAIL", "info@dansmagazin.net") or "info@dansmagazin.net").strip().lower()
 SYSTEM_SENDER_NAME = (os.getenv("SYSTEM_SENDER_NAME", "Dans Magazin") or "Dans Magazin").strip()
 _FCM_V1_TOKEN_CACHE: Dict[str, Any] = {"token": "", "exp": 0.0}
+_FCM_V1_TOKEN_LOCK = Lock()
+_PUSH_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="dm-push")
 logger = logging.getLogger("uvicorn.error")
 
 DEFAULT_NOTIFICATION_PREFERENCES: Dict[str, bool] = {
@@ -3661,36 +3665,37 @@ def get_profile_avatar(filename: str):
 
 def _send_fcm_push(tokens: List[str], title: str, body: str, data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     def _get_v1_access_token() -> str:
-        now = time.time()
-        cached = str(_FCM_V1_TOKEN_CACHE.get("token") or "").strip()
-        exp = float(_FCM_V1_TOKEN_CACHE.get("exp") or 0.0)
-        if cached and exp - 60 > now:
-            return cached
-        try:
-            from google.auth.transport.requests import Request
-            from google.oauth2 import service_account
-        except Exception as exc:
-            raise RuntimeError(f"google-auth eksik: {exc}") from exc
-        if not FCM_SERVICE_ACCOUNT_FILE:
-            raise RuntimeError("FCM_SERVICE_ACCOUNT_FILE tanımlı değil")
-        creds = service_account.Credentials.from_service_account_file(
-            FCM_SERVICE_ACCOUNT_FILE,
-            scopes=["https://www.googleapis.com/auth/firebase.messaging"],
-        )
-        creds.refresh(Request())
-        token = str(creds.token or "").strip()
-        if not token:
-            raise RuntimeError("FCM v1 access token alınamadı")
-        # google-auth datetime döndürüyor; yoksa 45 dk cache kullan.
-        exp_ts = now + 2700
-        if getattr(creds, "expiry", None):
+        with _FCM_V1_TOKEN_LOCK:
+            now = time.time()
+            cached = str(_FCM_V1_TOKEN_CACHE.get("token") or "").strip()
+            exp = float(_FCM_V1_TOKEN_CACHE.get("exp") or 0.0)
+            if cached and exp - 60 > now:
+                return cached
             try:
-                exp_ts = float(creds.expiry.timestamp())
-            except Exception:
-                pass
-        _FCM_V1_TOKEN_CACHE["token"] = token
-        _FCM_V1_TOKEN_CACHE["exp"] = exp_ts
-        return token
+                from google.auth.transport.requests import Request
+                from google.oauth2 import service_account
+            except Exception as exc:
+                raise RuntimeError(f"google-auth eksik: {exc}") from exc
+            if not FCM_SERVICE_ACCOUNT_FILE:
+                raise RuntimeError("FCM_SERVICE_ACCOUNT_FILE tanımlı değil")
+            creds = service_account.Credentials.from_service_account_file(
+                FCM_SERVICE_ACCOUNT_FILE,
+                scopes=["https://www.googleapis.com/auth/firebase.messaging"],
+            )
+            creds.refresh(Request())
+            token = str(creds.token or "").strip()
+            if not token:
+                raise RuntimeError("FCM v1 access token alınamadı")
+            # google-auth datetime döndürüyor; yoksa 45 dk cache kullan.
+            exp_ts = now + 2700
+            if getattr(creds, "expiry", None):
+                try:
+                    exp_ts = float(creds.expiry.timestamp())
+                except Exception:
+                    pass
+            _FCM_V1_TOKEN_CACHE["token"] = token
+            _FCM_V1_TOKEN_CACHE["exp"] = exp_ts
+            return token
 
     can_use_v1 = bool(FCM_PROJECT_ID and FCM_SERVICE_ACCOUNT_FILE)
     can_use_legacy = bool(FCM_SERVER_KEY)
@@ -3922,6 +3927,11 @@ def _dispatch_push_for_accounts(
         json.dumps(platform_counts, ensure_ascii=False),
         category,
     )
+    # FCM delivery can take longer than PostgreSQL's idle-in-transaction
+    # timeout for large recipient lists. End the read transaction before the
+    # network loop; a new transaction starts only if invalid tokens need
+    # deactivation afterwards.
+    conn.commit()
     data_payload: Dict[str, Any] = {
         "type": (notification_type or "manual"),
         "route": (route or "/profile/notifications"),
@@ -3964,6 +3974,12 @@ def _dispatch_manual_push_background(
 ) -> None:
     conn = _db_conn()
     try:
+        logger.info(
+            "push_send_background_started sender=%s targets=%s batch_id=%s",
+            sender_account_id,
+            len(account_ids),
+            batch_id,
+        )
         result = _dispatch_push_for_accounts(
             conn=conn,
             account_ids=account_ids,
@@ -3981,7 +3997,10 @@ def _dispatch_manual_push_background(
             json.dumps(result, ensure_ascii=False),
         )
     except Exception:
-        conn.rollback()
+        try:
+            conn.rollback()
+        except Exception:
+            pass
         logger.exception(
             "push_send_background_failed sender=%s targets=%s batch_id=%s",
             sender_account_id,
@@ -3989,7 +4008,10 @@ def _dispatch_manual_push_background(
             batch_id,
         )
     finally:
-        conn.close()
+        try:
+            conn.close()
+        except Exception:
+            pass
 
 
 def trigger_birthday_notifications_today(reason: str = "manual") -> Dict[str, Any]:
@@ -4694,14 +4716,14 @@ def profile_send_notifications(
             rows,
         )
         conn.commit()
-        background_tasks.add_task(
+        _PUSH_EXECUTOR.submit(
             _dispatch_manual_push_background,
-            account_ids=targets,
-            title=title,
-            body=body,
-            sender_account_id=int(sender_account_id),
-            route=target_route,
-            batch_id=batch_id,
+            targets,
+            title,
+            body,
+            int(sender_account_id),
+            target_route,
+            batch_id,
         )
         return {
             "ok": True,

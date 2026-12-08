@@ -1,0 +1,11 @@
+[Unit]
+Description=Retry ADF competition payment verification and delivery
+
+[Timer]
+OnBootSec=60
+OnUnitInactiveSec=60
+Persistent=true
+Unit=adf-competition-reconcile.service
+
+[Install]
+WantedBy=timers.target

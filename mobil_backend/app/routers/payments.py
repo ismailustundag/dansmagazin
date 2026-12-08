@@ -4,8 +4,10 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import uuid
+from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
@@ -18,6 +20,8 @@ from pydantic import BaseModel, Field
 from app.utils import get_db_connection
 
 router = APIRouter(prefix="/payments", tags=["Payments"])
+from app.routers.competition_payments import router as competition_router, sync_verified_registration
+router.include_router(competition_router)
 
 
 def _cfg(name: str) -> str:
@@ -127,6 +131,26 @@ def _payment_cancel_url() -> str:
     return _cfg("HALKODE_CANCEL_URL") or _payment_return_url()
 
 
+def _normalize_card_expiry(month_value: Any, year_value: Any) -> tuple[str, str]:
+    month_text = re.sub(r"\D", "", str(month_value or ""))
+    year_text = re.sub(r"\D", "", str(year_value or ""))
+    if not month_text or not year_text:
+        raise HTTPException(status_code=400, detail="Kart son kullanma tarihi eksik")
+    month = int(month_text)
+    if month < 1 or month > 12:
+        raise HTTPException(status_code=400, detail="Kart son kullanma ayi gecersiz")
+    if len(year_text) == 2:
+        year = 2000 + int(year_text)
+    elif len(year_text) == 4:
+        year = int(year_text)
+    else:
+        raise HTTPException(status_code=400, detail="Kart son kullanma yili gecersiz")
+    now = datetime.now(timezone.utc)
+    if year < now.year or (year == now.year and month < now.month):
+        raise HTTPException(status_code=400, detail="Kartin son kullanma tarihi gecmis")
+    return f"{month:02d}", str(year)
+
+
 def _site_base_url() -> str:
     return (_cfg("PUBLIC_SITE_BASE_URL") or "https://dansmagazin.net").rstrip("/")
 
@@ -140,6 +164,8 @@ def _checkout_result_url(state: str, invoice_id: str = "") -> str:
 
 def _sync_adf_order_to_app(invoice_id: str, payload: Dict[str, Any], order_status: str) -> Dict[str, Any]:
     """Reuse the app's idempotent Woo order path for paid and terminal status changes."""
+    if payload.get('competition_registration'):
+        return {"ok": True, "skipped": True}
     items = payload.get("items") if isinstance(payload.get("items"), list) else []
     line_items: List[Dict[str, Any]] = []
     for index, item in enumerate(items):
@@ -211,6 +237,9 @@ def _adf_order_payload(invoice_id: str, payload: Dict[str, Any], order_status: s
             meta_data.append({"key": "Gün Seçimi", "display_key": "Gün Seçimi", "value": parts[1], "display_value": parts[1]})
         if len(parts) > 2:
             meta_data.append({"key": "Oda Seçimi", "display_key": "Oda Seçimi", "value": parts[2], "display_value": parts[2]})
+        registration_reference = str(item.get("registration_reference") or "").strip().upper()
+        if registration_reference:
+            meta_data.append({"key": "Yarışma Kayıt No", "display_key": "Yarışma Kayıt No", "value": registration_reference, "display_value": registration_reference})
         quantity = max(1, int(item.get("quantity") or 1))
         price = float(item.get("price") or 0)
         line_items.append({
@@ -229,7 +258,7 @@ def _adf_order_payload(invoice_id: str, payload: Dict[str, Any], order_status: s
         "id": invoice_id,
         "status": normalized_status,
         "date_created": _now(),
-        "transaction_id": invoice_id,
+        "transaction_id": invoice_id if normalized_status in {"processing", "completed"} else "",
         "total": f"{sum(float(item.get('price') or 0) * max(1, int(item.get('quantity') or 1)) for item in target_items):.2f}",
         "billing": {
             "first_name": first_name,
@@ -245,6 +274,8 @@ def _adf_order_payload(invoice_id: str, payload: Dict[str, Any], order_status: s
 
 
 def _sync_adf_site_order(invoice_id: str, payload: Dict[str, Any], order_status: str = "processing") -> Dict[str, Any]:
+    if payload.get('competition_registration'):
+        return {"ok": True, "skipped": True}
     webhook_url = _adf_webhook_url()
     webhook_key = _adf_webhook_key()
     order = _adf_order_payload(invoice_id, payload, order_status=order_status)
@@ -348,7 +379,7 @@ def _persist_local_commerce_order(invoice_id: str, payload: Dict[str, Any], stat
                         SELECT v.id, v.product_id
                         FROM commerce_variations v
                         JOIN commerce_products p ON p.id=v.product_id
-                        WHERE v.id=%s AND p.source_type IN ('internal','event') AND p.source_product_id=%s
+                        WHERE v.id=%s AND p.source_type IN ('internal','event','competition') AND p.source_product_id=%s
                         """,
                         (internal_id, str(item.get("product_id") or "")),
                     )
@@ -433,6 +464,47 @@ def _persist_local_commerce_order(invoice_id: str, payload: Dict[str, Any], stat
 
 
 def _status_for_invoice(invoice_id: str, amount: float) -> Dict[str, Any]:
+    try:
+        return _query_provider_invoice(invoice_id)
+    except HTTPException as error:
+        if error.status_code not in {502, 503, 504}:
+            raise
+        return {"status_code": 69, "transaction_status": "pending", "verification_unavailable": True}
+
+
+def _verified_provider_state(data: Dict[str, Any], invoice_id: str, amount: Any) -> str:
+    """Only an authenticated server-to-server provider response can settle an order."""
+    try:
+        code = int(data.get("status_code") or 0)
+    except (TypeError, ValueError):
+        return "pending"
+    state = str(data.get("transaction_status") or "").strip().lower()
+    returned_invoice = str(data.get("invoice_id") or "").strip()
+    if returned_invoice and returned_invoice != invoice_id:
+        return "pending"
+    currency = str(data.get("currency_code") or data.get("currency") or "TRY").upper()
+    if currency != "TRY":
+        return "pending"
+    if code == 100 and state == "completed":
+        try:
+            settled = Decimal(str(data.get("transaction_amount", data.get("amount"))))
+            expected = Decimal(str(amount))
+            refunded = Decimal(str(data.get("total_refunded_amount") or 0))
+            if refunded != 0:
+                return "pending"
+            if data.get("transaction_amount") is not None and data.get("amount") is not None and Decimal(str(data["amount"])) != settled:
+                return "pending"
+            if settled.is_finite() and expected.is_finite() and expected > 0 and settled == expected:
+                return "paid"
+        except (InvalidOperation, ValueError, TypeError):
+            pass
+        return "pending"
+    if code not in {0, 32, 69, 100} and state in {"failed", "cancelled", "canceled", "declined", "rejected", "refunded"}:
+        return "failed"
+    return "pending"
+
+
+def _query_provider_invoice(invoice_id: str) -> Dict[str, Any]:
     token = _token()
     return _post_json(
         f"{_base_url()}/api/checkstatus",
@@ -453,6 +525,7 @@ class PaymentItem(BaseModel):
     product_id: Optional[str] = Field(default=None, max_length=80)
     variation_id: Optional[int] = Field(default=None)
     catalog_variation_id: Optional[int] = Field(default=None, gt=0)
+    registration_reference: Optional[str] = Field(default=None, max_length=40)
 
 
 def _canonical_payment_items(items: List[PaymentItem]) -> List[Dict[str, Any]]:
@@ -462,6 +535,9 @@ def _canonical_payment_items(items: List[PaymentItem]) -> List[Dict[str, Any]]:
         canonical: List[Dict[str, Any]] = []
         with conn.cursor() as cur:
             for item in items:
+                registration_reference = (item.registration_reference or "").strip().upper()
+                if registration_reference and not re.fullmatch(r"ADF-[A-F0-9]{10}", registration_reference):
+                    raise HTTPException(status_code=400, detail="Yarışma kayıt numarası geçersiz")
                 if item.catalog_variation_id:
                     if _cfg("ENABLE_INTERNAL_COMMERCE_PAYMENTS").lower() not in {"1", "true"}:
                         raise HTTPException(status_code=409, detail="Dahili ürün ödemeleri henüz açılmadı")
@@ -497,6 +573,7 @@ def _canonical_payment_items(items: List[PaymentItem]) -> List[Dict[str, Any]]:
                         "source_type": str(row["source_type"] or "internal"),
                         **({"event_submission_id": int(row["event_submission_id"])} if row.get("event_submission_id") else {}),
                         **({"ticket_product_id": str(row["legacy_woo_product_id"])} if row.get("legacy_woo_product_id") else {}),
+                        **({"registration_reference": registration_reference} if registration_reference else {}),
                     })
                     continue
                 if not item.variation_id:
@@ -558,6 +635,7 @@ def _canonical_payment_items(items: List[PaymentItem]) -> List[Dict[str, Any]]:
                         "product_id": str(row["source_product_id"] or ""),
                         "variation_id": int(item.variation_id),
                         **({"ticket_product_id": ticket_product_id} if ticket_product_id else {}),
+                        **({"registration_reference": registration_reference} if registration_reference else {}),
                     }
                 )
         return canonical
@@ -571,6 +649,8 @@ class PaymentStartRequest(BaseModel):
     email: str = Field(min_length=3, max_length=240)
     name: str = Field(default="Musteri", max_length=100)
     surname: str = Field(default="", max_length=100)
+    phone: str = Field(default="", max_length=40)
+    note: str = Field(default="", max_length=1000)
     items: List[PaymentItem] = Field(min_length=1, max_length=20)
 
 
@@ -603,6 +683,13 @@ def _verified_internal_buyer(authorization: Optional[str], email: str) -> int:
         conn.close()
 
 
+def _optional_verified_internal_buyer(authorization: Optional[str], email: str) -> Optional[int]:
+    """Link a checkout to an account when signed in, otherwise keep it as a guest order."""
+    if not isinstance(authorization, str) or not authorization.strip():
+        return None
+    return _verified_internal_buyer(authorization, email)
+
+
 @router.post("/halkode/start")
 def start_halkode_payment(request: PaymentStartRequest, authorization: Optional[str] = Header(default=None)):
     if not _is_configured():
@@ -614,7 +701,7 @@ def start_halkode_payment(request: PaymentStartRequest, authorization: Optional[
     if abs(calculated - request.amount) > 0.01:
         raise HTTPException(status_code=400, detail="Siparis tutari kalemlerle eslesmiyor")
     catalog_order = any(item.get("catalog_variation_id") for item in canonical_items)
-    verified_account_id = _verified_internal_buyer(authorization, request.email) if catalog_order else None
+    verified_account_id = _optional_verified_internal_buyer(authorization, request.email) if catalog_order else None
 
     _ensure_table()
     invoice_id = f"DM-{uuid.uuid4().hex}"
@@ -658,6 +745,7 @@ async def pay_smart_3d(request: Request):
     required = ("cc_holder_name", "cc_no", "expiry_month", "expiry_year", "cvv")
     if any(not str(form.get(key) or "").strip() for key in required):
         raise HTTPException(status_code=400, detail="Kart bilgileri eksik")
+    expiry_month, expiry_year = _normalize_card_expiry(form.get("expiry_month"), form.get("expiry_year"))
 
     conn = get_db_connection()
     try:
@@ -679,8 +767,8 @@ async def pay_smart_3d(request: Request):
     fields = {
         "cc_holder_name": str(form.get("cc_holder_name") or "").strip(),
         "cc_no": str(form.get("cc_no") or "").replace(" ", "").replace("-", ""),
-        "expiry_month": str(form.get("expiry_month") or "").strip(),
-        "expiry_year": str(form.get("expiry_year") or "").strip(),
+        "expiry_month": expiry_month,
+        "expiry_year": expiry_year,
         "cvv": str(form.get("cvv") or "").strip(),
         "currency_code": "TRY",
         "installments_number": "1",
@@ -701,6 +789,14 @@ async def pay_smart_3d(request: Request):
         "payment_completed_by": "app",
         "token": _token(),
     }
+    # Record submission timing only; never persist card numbers or CVV.
+    submission_conn = get_db_connection()
+    try:
+        with submission_conn.cursor() as cur:
+            cur.execute("UPDATE static_payment_orders SET payload=payload || jsonb_build_object('payment_submitted_at',NOW()::text) WHERE invoice_id=%s", (invoice_id,))
+        submission_conn.commit()
+    finally:
+        submission_conn.close()
     action = f"{_base_url()}/api/paySmart3D"
     hidden = "".join(
         f'<input type="hidden" name="{_html_escape(key)}" value="{_html_escape(value)}">'
@@ -736,28 +832,11 @@ async def halkode_return(request: Request, invoice_id: str = Query(default="")):
             row = cur.fetchone()
         if not row:
             return RedirectResponse(_checkout_result_url("failed"))
-        callback_code = int(str(callback.get("status_code") or "0").strip() or 0)
-        callback_payment = str(callback.get("payment_status") or "").strip().lower()
-        callback_paid = callback_code == 100 and callback_payment in {"1", "true", "completed"}
         status = _status_for_invoice(invoice_id, float(row["amount"]))
         payload = row["payload"] if isinstance(row.get("payload"), dict) else json.loads(row.get("payload") or "{}")
-        internal_order = any(item.get("catalog_variation_id") for item in payload.get("items", []))
-        # Legacy Woo orders retain their existing callback fallback. New internal
-        # orders require an independently verified provider status.
-        status_code = int(status.get("status_code") or 0)
-        if callback_paid and not internal_order and status_code not in {100, 69}:
-            status = {
-                "status_code": callback_code,
-                "transaction_status": "completed",
-                "amount": callback.get("total") or callback.get("amount"),
-            }
-        code = int(status.get("status_code") or 0)
-        transaction_status = str(status.get("transaction_status") or "").lower()
-        paid = code == 100 and transaction_status == "completed"
-        pending = code == 69 or transaction_status == "pending"
-        state = "paid" if paid else ("pending" if pending else "failed")
-        if paid and status.get("amount") is not None and abs(float(status["amount"]) - float(row["amount"])) > 0.01:
-            state = "failed"
+        state = _verified_provider_state(status, invoice_id, row["amount"])
+        if state == "paid" and payload.get("competition_registration"):
+            sync_verified_registration(invoice_id, payload)
         sync_status = "processing" if state == "paid" else ("failed" if state == "failed" else "")
         app_sync = _sync_adf_order_to_app(invoice_id, payload, sync_status) if sync_status else {"ok": True, "skipped": True}
         adf_sync = _sync_adf_site_order(invoice_id, payload, sync_status) if sync_status else {"ok": True, "skipped": True}
@@ -776,10 +855,14 @@ async def halkode_return(request: Request, invoice_id: str = Query(default="")):
                 provider_status += "|adf_sync_ok"
             elif adf_sync.get("ok") is False:
                 provider_status += "|adf_sync_failed"
-            cur.execute("UPDATE static_payment_orders SET status=%s, provider_status=%s, updated_at=NOW() WHERE invoice_id=%s", (state, provider_status, invoice_id))
+            proof = {"provider_verification": {"invoice_id": invoice_id, "state": state, "amount": status.get("transaction_amount", status.get("amount")), "status_code": status.get("status_code"), "checked_at": _now()}} if state in {"paid", "failed"} else {}
+            cur.execute("UPDATE static_payment_orders SET status=%s, provider_status=%s, payload=payload || %s::jsonb, updated_at=NOW() WHERE invoice_id=%s AND NOT (status='paid' AND %s='pending')", (state, provider_status, json.dumps(proof), invoice_id, state))
         conn.commit()
     finally:
         conn.close()
+    if payload.get('competition_registration'):
+        query = urlencode({'reference': payload['competition_registration'], 'token': payload['competition_token'], 'invoice': invoice_id})
+        return RedirectResponse('https://ankaradansfestivali.com/yarisma/odeme.php?' + query, status_code=303)
     return RedirectResponse(_checkout_result_url(state, invoice_id))
 
 
@@ -795,25 +878,13 @@ def halkode_payment_status(invoice_id: str = Query(min_length=8, max_length=120)
             row = cur.fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Odeme kaydi bulunamadi")
-        data = _post_json(
-            f"{_base_url()}/api/checkstatus",
-            {
-                "invoice_id": invoice_id,
-                "merchant_key": _cfg("HALKODE_MERCHANT_KEY"),
-                "hash_key": _checkstatus_hash_key(invoice_id),
-                "include_pending_status": "true",
-            },
-            {"Authorization": f"Bearer {_token()}"},
-        )
-        transaction_status = str(data.get("transaction_status") or "").lower()
+        data = _status_for_invoice(invoice_id, float(row["amount"]))
         provider_status = str(data.get("status_code") or "")
-        paid = int(data.get("status_code") or 0) == 100 and transaction_status == "completed"
-        pending = int(data.get("status_code") or 0) == 69 or transaction_status == "pending"
-        next_status = "paid" if paid else ("pending" if pending else "failed")
-        if paid and data.get("amount") is not None and abs(float(data["amount"]) - float(row["amount"])) > 0.01:
-            next_status = "failed"
+        next_status = _verified_provider_state(data, invoice_id, row["amount"])
         payload = row["payload"] if isinstance(row.get("payload"), dict) else json.loads(row.get("payload") or "{}")
         sync_status = "processing" if next_status == "paid" else ("failed" if next_status == "failed" else "")
+        if next_status == "paid" and payload.get("competition_registration"):
+            sync_verified_registration(invoice_id, payload)
         app_sync = _sync_adf_order_to_app(invoice_id, payload, sync_status) if sync_status else {"ok": True, "skipped": True}
         adf_sync = _sync_adf_site_order(invoice_id, payload, sync_status) if sync_status else {"ok": True, "skipped": True}
         local_sync = _persist_local_commerce_order(invoice_id, payload, next_status) if next_status == "paid" else {"ok": True, "skipped": True}
@@ -833,8 +904,8 @@ def halkode_payment_status(invoice_id: str = Query(min_length=8, max_length=120)
             provider_status += "|adf_sync_failed"
         with conn.cursor() as cur:
             cur.execute(
-                "UPDATE static_payment_orders SET status=%s, provider_status=%s, updated_at=NOW() WHERE invoice_id=%s",
-                (next_status, provider_status, invoice_id),
+                "UPDATE static_payment_orders SET status=%s, provider_status=%s, payload=payload || %s::jsonb, updated_at=NOW() WHERE invoice_id=%s AND NOT (status='paid' AND %s='pending')",
+                (next_status, provider_status, json.dumps({"provider_verification": {"invoice_id": invoice_id, "state": next_status, "amount": data.get("transaction_amount", data.get("amount")), "status_code": data.get("status_code"), "checked_at": _now()}} if next_status in {"paid", "failed"} else {}), invoice_id, next_status),
             )
         conn.commit()
         return {"ok": True, "invoice_id": invoice_id, "status": next_status}
@@ -853,6 +924,78 @@ def _annotate_ticket_product_ids(payload: Dict[str, Any], mapped_ids: Dict[str, 
             for item in payload.get("items", [])
         ],
     }
+
+
+def _require_payment_admin(authorization: Optional[str]) -> None:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Bearer token gerekli")
+    token = authorization.split(" ", 1)[1].strip()
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT COALESCE(a.role, 'customer') AS role
+                FROM sessions s
+                JOIN accounts a ON a.id=s.account_id
+                WHERE s.session_token=%s AND COALESCE(a.is_active,1)=1
+                LIMIT 1
+                """,
+                (token,),
+            )
+            account = cur.fetchone()
+        if str((account or {}).get("role") or "customer").lower() not in {
+            "super_admin", "admin", "editor", "administrator"
+        }:
+            raise HTTPException(status_code=403, detail="Yönetici yetkisi gerekli")
+    finally:
+        conn.close()
+
+
+@router.get("/halkode/admin-status")
+def halkode_admin_status(authorization: Optional[str] = Header(default=None)):
+    """Expose payment health without returning merchant credentials."""
+    _require_payment_admin(authorization)
+    _ensure_table()
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    COUNT(*)::INT AS total,
+                    COUNT(*) FILTER (WHERE LOWER(status) IN ('paid','completed','processing'))::INT AS paid,
+                    COUNT(*) FILTER (WHERE LOWER(status) IN ('pending','initiated','on-hold'))::INT AS pending,
+                    COUNT(*) FILTER (WHERE LOWER(status) IN ('failed','cancelled','canceled','refunded'))::INT AS failed,
+                    COALESCE(SUM(amount) FILTER (WHERE LOWER(status) IN ('paid','completed','processing')), 0) AS paid_amount,
+                    MAX(updated_at) AS last_activity_at
+                FROM static_payment_orders
+                """
+            )
+            stats = cur.fetchone() or {}
+        return {
+            "provider": "Halk Öde / Halklink",
+            "configured": _is_configured(),
+            "environment": "test" if _cfg("HALKODE_ENVIRONMENT").lower() in {"test", "sandbox"} else "live",
+            "currency": "TRY",
+            "return_url": _payment_return_url(),
+            "cancel_url": _payment_cancel_url(),
+            "credentials": {
+                "app_id": bool(_cfg("HALKODE_APP_ID")),
+                "app_secret": bool(_cfg("HALKODE_APP_SECRET")),
+                "merchant_key": bool(_cfg("HALKODE_MERCHANT_KEY")),
+            },
+            "stats": {
+                "total": int(stats.get("total") or 0),
+                "paid": int(stats.get("paid") or 0),
+                "pending": int(stats.get("pending") or 0),
+                "failed": int(stats.get("failed") or 0),
+                "paid_amount": float(stats.get("paid_amount") or 0),
+                "last_activity_at": stats.get("last_activity_at").isoformat() if stats.get("last_activity_at") else None,
+            },
+        }
+    finally:
+        conn.close()
 
 
 @router.get("/halkode/admin-orders")

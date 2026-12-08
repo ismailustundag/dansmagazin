@@ -22,7 +22,8 @@ class PublisherTests(unittest.TestCase):
                 page.write_text('<section class="dm-card-grid"></section>')
             with patch.dict(os.environ, STATIC_NEWS_FILE=str(feed), STATIC_NEWS_ROOT=str(root)):
                 args = dict(title='News <script>', body_text='Body <script>alert(1)</script>',
-                            source_link='javascript:alert(1)', submitter_name='Editor', cover_path='',
+                            source_link='https://example.com/story', submitter_name='Editor', cover_path='',
+                            cover_credit='Photographer <name>',
                             default_language='tr', translations={
                                 'tr': {'title': 'Türkçe', 'body_text': 'Türkçe metin'},
                                 'en': {'title': 'English', 'body_text': 'English body'},
@@ -36,6 +37,9 @@ class PublisherTests(unittest.TestCase):
                 self.assertNotIn('<script>', page.read_text())
                 self.assertNotIn('javascript:', page.read_text())
                 self.assertIn('dm:content-type', page.read_text())
+                self.assertIn('dm-article-source', page.read_text())
+                self.assertIn('example.com adresindeki özgün haberi görüntüle', page.read_text())
+                self.assertIn('Photographer &lt;name&gt;', page.read_text())
                 args['title'] = 'Edited news'
                 publisher.publish(1, post_id=result['post_id'], **args)
                 self.assertIn('Edited news', (root / 'index.html').read_text())

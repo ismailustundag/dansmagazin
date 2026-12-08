@@ -80,6 +80,15 @@ API yuzeyi:
 - Her yeni ucretli bilet siparisinde musteri bilet e-postasina ek olarak `info@dansmagazin.net` adresine siparis, musteri, etkinlik, bilet ve tutar bilgilerini iceren satis bildirimi gonderilir. Ayni sipariste birden fazla bilet varsa yonetici bildirimi siparis basina bir kez gider; davetli/ucretsiz biletler satis bildirimi uretmez. SMTP ayari `SALES_NOTIFICATION_EMAIL` ile acikca tanimlandi.
 - Ankara Dans Festivali ortak katalog kaynagi 205 ile eski Woo urunu 3761, `saas_events.external_event_id` eslemesi uzerinden ayni `mobile_event_submissions.id=205` kaydina baglidir. Canli havuzda 16 eski Woo ve 4 yeni odeme bileti ayni etkinlik kimligi altindadir. QR kontrolu urun kimligini degil `submission_id=205` degerini kullandigi icin iki satis kaynagi ayni kapida ve ayni raporlarda birlikte calisir.
 
+### 2026-10-18 ortak katalog gecisi
+
+- Web magazasi ve yonetim ekrani ortak katalog API'sini canlida kullaniyor. Ortak urun ile bagli eski Woo/statik kayit yonetimde tek satirda birlestiriliyor; iki satis kanalinin durumu ayri etiket ve dugmelerle yonetiliyor.
+- `commerce_products` kaydinda `event_submission_id`, `legacy_woo_product_id` ve `legacy_woo_is_active` tutuluyor. Woo API'si emekliye ayrilmis statik sitede 404/405/410 donerse eski urunun gorunurlugu yerel statik-kayit bayragiyla kontrol ediliyor; siparis ve bilet gecmisi silinmiyor.
+- B-FEST ortak urunu taslak, eski Woo/statik kaydi kapali durumdadir. Ankara Dans Festivali ortak urunu satista, `event_submission_id=205` ve eski Woo urunu `3761` ile ayni etkinlik ve QR bilet havuzuna baglidir. Etkin ortak urun eski magaza kartini gizledigi icin magazada tek urun gorunur.
+- Ortak katalog odemesinde fiyat, urun ve varyasyon sunucudan yeniden okunur. Yalnizca etkinlige bagli ortak urun QR bilet uretir; genel urun siparisi etkinlik bileti uretmez. Taslak veya aktif varyasyonu bulunmayan urun odemeye acilamaz.
+- Canli tarayici kontrolunde Ankara Dans Festivali Fullpass secenegi 5.500 TL ile sepete eklendi; odeme baslatilmadi. B-FEST magaza listesinden kaldirildi ve eski dogrudan urun baglantisi satin alma dugmesi olmadan `Satisa kapali` durumunu gosteriyor. Yonetim ekraninda B-FEST icin iki kanal da kapali, ADF icin ortak katalog satista olarak dogrulandi.
+- Canli servis saglikli ve ilgili API'ler 200 donuyor. Yerel ve canli `dm-shop.js` ile `commerce.py` dosya ozetleri eslesiyor. Geri donus paketi `/home/ubuntu/backups/commerce-cutover-20261017-093748/` altinda; kod, statik site, servis ayari ve veritabani disari aktarimi korunuyor.
+
 ## Faz 2 - Urun, etkinlik ve bilet eslestirmesi
 
 Woo product/variation ID, mobil etkinlik ID, bilet turu, fiyat ve aktiflik tek bir eslestirme kaydinda tutulur. Etkinlik duzenleme; tarih, tekrar kurali, konum, aciklama, bilet satis durumu ve urun eslestirmesini ayni transaction icinde gunceller. Her degisiklik `event_change_log` kaydina yazilir.

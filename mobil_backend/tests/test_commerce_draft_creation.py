@@ -117,6 +117,33 @@ class CommerceDraftCreationTests(unittest.TestCase):
             commerce.update_product(20, {"name": "Updated", "is_active": True}, "admin-token")
         self.assertEqual(conn.commits, 1)
 
+    def test_closing_linked_product_also_hides_legacy_storefront_snapshot(self):
+        conn = Connection()
+        original = conn.cur.fetchone
+
+        def fetchone():
+            if conn.cur.calls and "SELECT source_type, is_active, legacy_woo_product_id" in conn.cur.calls[-1][0]:
+                return {
+                    "id": 20,
+                    "source_type": "event",
+                    "is_active": True,
+                    "legacy_woo_product_id": "3761",
+                }
+            return original()
+
+        conn.cur.fetchone = fetchone
+        with patch.object(commerce, "get_db_connection", return_value=conn):
+            result = commerce.update_product(20, {"is_active": False}, "admin-token")
+
+        self.assertTrue(result["ok"])
+        legacy_update = next(
+            args
+            for query, args in conn.cur.calls
+            if "SET legacy_woo_is_active=%s" in query
+        )
+        self.assertEqual(legacy_update, (False, "3761"))
+        self.assertEqual(conn.commits, 1)
+
     def test_uploaded_image_is_optimized_and_publicly_readable(self):
         source = BytesIO()
         Image.new("RGB", (2000, 1000), "red").save(source, format="PNG")
@@ -129,6 +156,22 @@ class CommerceDraftCreationTests(unittest.TestCase):
             with Image.open(Path(directory) / filename) as saved:
                 self.assertLessEqual(saved.width, 1600)
                 self.assertEqual(saved.format, "JPEG")
+
+    def test_retired_woo_endpoint_updates_static_snapshot_visibility(self):
+        conn = Connection()
+        response = type("Response", (), {"status_code": 405})()
+        with patch.object(commerce, "WOO_BASE_URL", "https://example.test"), \
+             patch.object(commerce, "WOO_CONSUMER_KEY", "key"), \
+             patch.object(commerce, "WOO_CONSUMER_SECRET", "secret"), \
+             patch.object(commerce.httpx, "put", return_value=response), \
+             patch.object(commerce, "get_db_connection", return_value=conn):
+            result = commerce.update_woo_product_state(3900, {"is_active": False}, "admin-token")
+        self.assertTrue(result["ok"])
+        self.assertFalse(result["is_active"])
+        self.assertEqual(result["source"], "static_snapshot")
+        self.assertEqual(conn.commits, 1)
+        update = next(args for query, args in conn.cur.calls if "legacy_woo_is_active" in query)
+        self.assertEqual(update, (False, "3900"))
 
 
 if __name__ == "__main__":

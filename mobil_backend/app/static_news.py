@@ -10,6 +10,20 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
+from urllib.parse import urlsplit
+
+
+MESSAGE_WIDGET_TAG = '<script src="https://mesaj.pro/widget.js" data-account="d71553be-76fb-4375-948e-dc80cb86dc0b" async></script>'
+MESSAGE_WIDGET_STYLE = '''<style id="dm-live-help-style">
+.cbw-bubble{width:auto!important;min-width:158px!important;height:56px!important;padding:0 18px!important;border:2px solid #ffd166!important;border-radius:28px!important;background:linear-gradient(135deg,#d90b42 0%,#ff5b35 100%)!important;color:#fff!important;box-shadow:0 12px 28px rgba(73,4,23,.34),0 0 0 4px rgba(255,209,102,.16)!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:9px!important;font-size:0!important;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif!important;transition:transform .2s ease,box-shadow .2s ease!important}
+.cbw-bubble::before{content:"🕺";width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.96);display:grid;place-items:center;font-size:23px;line-height:1;box-shadow:0 3px 10px rgba(67,5,22,.2);transform-origin:50% 100%;animation:dm-help-dance 1.15s ease-in-out infinite}.cbw-bubble::after{content:"Canlı Yardım";font-size:15px;font-weight:800;line-height:1;white-space:nowrap}.cbw-bubble:hover{transform:translateY(-2px) scale(1.02)!important;box-shadow:0 16px 34px rgba(73,4,23,.42),0 0 0 5px rgba(255,209,102,.22)!important}.cbw-bubble:focus-visible{outline:3px solid #ffd166!important;outline-offset:3px!important}
+@keyframes dm-help-dance{0%,100%{transform:translateY(1px) rotate(-8deg)}25%{transform:translateY(-5px) rotate(7deg)}50%{transform:translateY(0) rotate(-3deg) scale(1.06)}75%{transform:translateY(-4px) rotate(8deg)}}
+@media(prefers-reduced-motion:reduce){.cbw-bubble::before{animation:none}}
+@media(max-width:600px){.cbw-bubble{width:52px!important;min-width:52px!important;height:52px!important;right:12px!important;bottom:12px!important;padding:0!important}.cbw-bubble::after{display:none!important}}
+</style>'''
+
+
+PUBLIC_HEADER = '''<header class="dm-header"><a class="dm-brand" href="/"><img src="/wp-content/uploads/2024/05/Yeni-Logo1-TEMIZ-1.png" alt="Dans Magazin"><span>Dans Magazin</span></a><nav class="dm-nav" aria-label="Ana menü"><a href="/">Ana Sayfa</a><a href="/haberler/">Haberler</a><a href="/magaza/">Mağaza</a><a href="/hesabim/?mode=register" data-auth-nav>Giriş / Kayıt Ol</a></nav></header>'''
 
 
 def enabled():
@@ -36,6 +50,17 @@ def locked_feed():
 
 def root_path():
     return Path(os.getenv("STATIC_NEWS_ROOT", "/srv/dansmagazin-static/current"))
+
+
+def render_body(body_text):
+    normalized = str(body_text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", normalized) if part.strip()]
+    if not paragraphs and normalized:
+        paragraphs = [normalized]
+    return "".join(
+        f'<p>{html.escape(paragraph).replace(chr(10), "<br>")}</p>'
+        for paragraph in paragraphs
+    )
 
 
 def refresh_indexes(root, rows):
@@ -92,7 +117,7 @@ def refresh_indexes(root, rows):
 
 def publish(submission_id, *, title, body_text, source_link, submitter_name,
             cover_path, submitter_account_id=None, post_id=None,
-            default_language="tr", translations=None):
+            default_language="tr", translations=None, cover_credit=""):
     root = root_path()
     sid = int(submission_id)
     pid = int(post_id or (500000000 + sid))
@@ -112,13 +137,23 @@ def publish(submission_id, *, title, body_text, source_link, submitter_name,
         image = f"https://dansmagazin.net/wp-content/uploads/panel-news/{name}"
     title_html = html.escape(title)
     excerpt = html.escape(body_text[:210])
-    content = '<p>' + html.escape(body_text).replace('\n', '<br>') + '</p>'
+    content = render_body(body_text)
+    source_html = ""
     if source_link and source_link.startswith(("https://", "http://")):
-        content += f'<p><a href="{html.escape(source_link, quote=True)}" rel="noopener noreferrer">Kaynak</a></p>'
+        source_host = (urlsplit(source_link).hostname or source_link).removeprefix("www.")
+        credit_html = ""
+        if cover_credit:
+            credit_html = f'<p><strong>Görsel:</strong> {html.escape(cover_credit)}</p>'
+        source_html = (
+            '<aside class="dm-article-source" aria-label="Haber kaynağı">'
+            '<span>Kaynak</span>'
+            f'<a href="{html.escape(source_link, quote=True)}" target="_blank" rel="noopener noreferrer">'
+            f'{html.escape(source_host)} adresindeki özgün haberi görüntüle</a>'
+            f'{credit_html}</aside>'
+        )
     with locked_feed() as (feed, rows):
         previous = next((r for r in rows if r["id"] == pid), {})
         if previous:
-            from urllib.parse import urlsplit
             link = previous["link"]
             path = (root / urlsplit(link).path.lstrip("/") / "index.html").resolve()
             if not path.is_relative_to(root.resolve()):
@@ -131,9 +166,9 @@ def publish(submission_id, *, title, body_text, source_link, submitter_name,
 <title>{title_html} - Dans Magazin</title><meta name="dm:content-type" content="news">
 <meta property="og:type" content="article"><meta property="og:image" content="{html.escape(image, quote=True)}">
 <meta property="article:published_time" content="{date}"><meta name="description" content="{excerpt}">
-<link rel="stylesheet" href="/assets/dm-modern.css"><link rel="icon" type="image/png" href="/favicon.png">
-</head><body><header class="dm-header"><a class="dm-brand" href="/">Dans Magazin</a><nav class="dm-nav"><a href="/haberler/">Haberler</a><a href="/magaza/">Mağaza</a></nav></header>
-<main><article class="dm-article"><header class="dm-article-head"><h1>{title_html}</h1><p>{html.escape(submitter_name)}</p></header><div class="dm-article-image"><img src="{html.escape(image, quote=True)}" alt=""></div><div class="dm-article-body">{content}</div></article></main></body></html>'''
+<link rel="stylesheet" href="/assets/dm-modern.css?v=20261104-trust-redesign-2"><script src="/assets/dm-auth-nav.js?v=20261104-auth-nav-2" defer></script><link rel="icon" type="image/png" href="/favicon.png">
+{MESSAGE_WIDGET_STYLE}</head><body>{PUBLIC_HEADER}
+<main><article class="dm-article"><header class="dm-article-head"><a class="dm-back" href="/haberler/">Haberlere dön</a><h1>{title_html}</h1><p>{html.escape(submitter_name)}</p></header><figure class="dm-article-image"><img src="{html.escape(image, quote=True)}" alt="{title_html}">{f'<figcaption>{html.escape(cover_credit)}</figcaption>' if cover_credit else ''}</figure><div class="dm-article-body">{content}</div>{source_html}</article></main>{MESSAGE_WIDGET_TAG}</body></html>'''
         row = {"id": pid, "date": date, "link": link, "title": {"rendered": title_html},
                "excerpt": {"rendered": excerpt}, "content": {"rendered": content},
                "_embedded": {"wp:featuredmedia": [{"source_url": image}], "author": [{"name": submitter_name}]},
@@ -153,7 +188,6 @@ def delete(post_id):
         row = next((r for r in rows if r["id"] == int(post_id)), None)
         if row is None:
             return {"ok": True, "already_missing": True}
-        from urllib.parse import urlsplit
         root = root_path()
         path = (root / urlsplit(row["link"]).path.lstrip("/") / "index.html").resolve()
         if not path.is_relative_to(root.resolve()):

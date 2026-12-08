@@ -1,7 +1,13 @@
+import asyncio
+import hmac
+import ipaddress
+import io
 import json
 import os
 import re
+import socket
 import uuid
+from urllib.parse import urljoin, urlsplit, urlunsplit
 from app import static_news
 from datetime import datetime
 from typing import Any, Dict, List, Optional
@@ -9,18 +15,21 @@ from typing import Any, Dict, List, Optional
 import httpx
 import psycopg2
 import psycopg2.extras
-from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from PIL import Image, UnidentifiedImageError
 
 router = APIRouter(prefix="/news", tags=["Haberler"])
 admin_router = APIRouter(prefix="/admin/news", tags=["Admin Haberler"])
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 ADMIN_TOKEN = os.getenv("MOBILE_ADMIN_TOKEN", "").strip()
+NEWS_IMPORT_TOKEN = os.getenv("NEWS_IMPORT_TOKEN", "").strip()
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 UPLOAD_DIR = os.path.join(ROOT_DIR, "media", "news_submission_covers")
 ALT_UPLOAD_DIR = "/home/ubuntu/etkinlik_fotograf_projesi/media/news_submission_covers"
 PUBLIC_API_BASE = os.getenv("PUBLIC_API_BASE", "https://api2.dansmagazin.net").rstrip("/")
+ADMIN_PANEL_BASE = os.getenv("ADMIN_PANEL_BASE", "https://foto.dansmagazin.net").rstrip("/")
 WP_BASE_URL = os.getenv("WP_BASE_URL", "https://www.dansmagazin.net").rstrip("/")
 WP_JWT_TOKEN_URL = os.getenv("WP_JWT_TOKEN_URL", f"{WP_BASE_URL}/wp-json/jwt-auth/v1/token").strip()
 WP_POST_SYNC_USERNAME = (
@@ -33,6 +42,9 @@ WP_POST_SYNC_PASSWORD = (
 )
 
 NEWS_LANGUAGES = {"tr", "en", "es"}
+IMPORT_IMAGE_MAX_BYTES = 8 * 1024 * 1024
+IMPORT_IMAGE_MAX_PIXELS = 40_000_000
+IMPORT_IMAGE_MAX_EDGE = 2400
 
 
 def _normalize_news_language(value: Any, fallback: str = "tr") -> str:
@@ -118,6 +130,11 @@ def init_news_submission_tables():
     cur.execute(
         "ALTER TABLE mobile_news_submissions ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb"
     )
+    cur.execute("ALTER TABLE mobile_news_submissions ADD COLUMN IF NOT EXISTS external_id TEXT")
+    cur.execute("ALTER TABLE mobile_news_submissions ADD COLUMN IF NOT EXISTS source_url TEXT")
+    cur.execute("ALTER TABLE mobile_news_submissions ADD COLUMN IF NOT EXISTS source_language TEXT NOT NULL DEFAULT 'tr'")
+    cur.execute("ALTER TABLE mobile_news_submissions ADD COLUMN IF NOT EXISTS cover_credit TEXT")
+    cur.execute("ALTER TABLE mobile_news_submissions ADD COLUMN IF NOT EXISTS cover_source_url TEXT")
     cur.execute(
         """
         UPDATE mobile_news_submissions
@@ -133,6 +150,20 @@ def init_news_submission_tables():
     )
     cur.execute(
         "CREATE INDEX IF NOT EXISTS idx_mobile_news_submitter_created ON mobile_news_submissions(submitter_account_id, created_at DESC)"
+    )
+    cur.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_mobile_news_external_id
+        ON mobile_news_submissions ((LOWER(BTRIM(external_id))))
+        WHERE BTRIM(COALESCE(external_id,'')) <> ''
+        """
+    )
+    cur.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_mobile_news_source_url
+        ON mobile_news_submissions ((BTRIM(source_url)))
+        WHERE BTRIM(COALESCE(source_url,'')) <> ''
+        """
     )
     conn.commit()
     conn.close()
@@ -202,6 +233,44 @@ def _require_super_admin_account(conn, authorization: Optional[str]) -> Dict[str
     return actor
 
 
+def _require_news_import_actor(
+    conn,
+    authorization: Optional[str],
+    x_admin_token: Optional[str],
+) -> Dict[str, Any]:
+    bearer_token = ""
+    if authorization and authorization.lower().startswith("bearer "):
+        bearer_token = authorization.split(" ", 1)[1].strip()
+    admin_token_valid = bool(
+        ADMIN_TOKEN and x_admin_token and hmac.compare_digest(x_admin_token.strip(), ADMIN_TOKEN)
+    )
+    import_token_valid = bool(
+        NEWS_IMPORT_TOKEN and bearer_token and hmac.compare_digest(bearer_token, NEWS_IMPORT_TOKEN)
+    )
+    if admin_token_valid or import_token_valid:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT id AS account_id, COALESCE(name,'') AS name, COALESCE(email,'') AS email,
+                   COALESCE(role,'') AS role
+            FROM accounts
+            WHERE COALESCE(is_active,1)=1 AND LOWER(COALESCE(role,''))='super_admin'
+            ORDER BY id ASC
+            LIMIT 1
+            """
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=503, detail="Aktif super admin hesabi bulunamadi")
+        return {
+            "account_id": int(row["account_id"]),
+            "name": str(row.get("name") or "Otomatik haber aktarimi").strip(),
+            "email": str(row.get("email") or "").strip().lower(),
+            "role": "super_admin",
+        }
+    return _require_editor_account(conn, authorization)
+
+
 def _cover_url(path: str) -> str:
     if not path:
         return ""
@@ -228,15 +297,113 @@ def _delete_cover_file(path: str):
                 pass
 
 
-def _save_cover(upload: UploadFile) -> str:
+def _save_cover_bytes(raw: bytes) -> str:
+    if not raw:
+        raise HTTPException(status_code=400, detail="Gorsel dosyasi bos")
+    if len(raw) > IMPORT_IMAGE_MAX_BYTES:
+        raise HTTPException(status_code=400, detail="Gorsel cok buyuk (max 8MB)")
+    try:
+        Image.MAX_IMAGE_PIXELS = IMPORT_IMAGE_MAX_PIXELS
+        with Image.open(io.BytesIO(raw)) as probe:
+            probe.verify()
+        with Image.open(io.BytesIO(raw)) as source:
+            source.load()
+            image = source.convert("RGB")
+            image.thumbnail((IMPORT_IMAGE_MAX_EDGE, IMPORT_IMAGE_MAX_EDGE), Image.Resampling.LANCZOS)
+            output = io.BytesIO()
+            image.save(output, format="JPEG", quality=86, optimize=True, progressive=True)
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise HTTPException(status_code=400, detail="Gecersiz veya guvenli olmayan gorsel") from exc
     filename = f"{uuid.uuid4().hex}.jpg"
     abs_path = os.path.join(ALT_UPLOAD_DIR, filename)
-    raw = upload.file.read()
-    if len(raw) > 8 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="Görsel çok büyük (max 8MB)")
+    os.makedirs(ALT_UPLOAD_DIR, exist_ok=True)
     with open(abs_path, "wb") as f:
-        f.write(raw)
+        f.write(output.getvalue())
     return abs_path
+
+
+def _save_cover(upload: UploadFile) -> str:
+    return _save_cover_bytes(upload.file.read())
+
+
+def _normalize_import_url(raw: Any, *, https_only: bool = False) -> str:
+    value = str(raw or "").strip()
+    if not value:
+        return ""
+    try:
+        parts = urlsplit(value)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Gecersiz URL") from exc
+    allowed_schemes = {"https"} if https_only else {"http", "https"}
+    if parts.scheme.lower() not in allowed_schemes or not parts.hostname:
+        raise HTTPException(status_code=400, detail="URL http/https olmali")
+    if parts.username or parts.password:
+        raise HTTPException(status_code=400, detail="URL kimlik bilgisi iceremez")
+    host = parts.hostname.encode("idna").decode("ascii").lower()
+    port = parts.port
+    if https_only and port not in {None, 443}:
+        raise HTTPException(status_code=400, detail="Uzak gorsel yalnizca HTTPS/443 kullanabilir")
+    netloc = host if port is None or (parts.scheme.lower() == "https" and port == 443) or (parts.scheme.lower() == "http" and port == 80) else f"{host}:{port}"
+    return urlunsplit((parts.scheme.lower(), netloc, parts.path or "/", parts.query, ""))
+
+
+def _assert_public_remote_host(url: str) -> None:
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    try:
+        addresses = {item[4][0] for item in socket.getaddrinfo(host, parts.port or 443, type=socket.SOCK_STREAM)}
+    except socket.gaierror as exc:
+        raise HTTPException(status_code=400, detail="Uzak gorsel adresi cozumlenemedi") from exc
+    if not addresses:
+        raise HTTPException(status_code=400, detail="Uzak gorsel adresi cozumlenemedi")
+    for address in addresses:
+        try:
+            ip = ipaddress.ip_address(address.split("%", 1)[0])
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Uzak gorsel adresi gecersiz") from exc
+        if not ip.is_global:
+            raise HTTPException(status_code=400, detail="Yerel veya ozel ag adresinden gorsel alinamaz")
+
+
+def _download_remote_cover(raw_url: str) -> tuple[bytes, str]:
+    current = _normalize_import_url(raw_url, https_only=True)
+    for _ in range(4):
+        _assert_public_remote_host(current)
+        try:
+            with httpx.stream(
+                "GET",
+                current,
+                headers={"Accept": "image/jpeg,image/png,image/webp", "User-Agent": "DansMagazinNewsImporter/1.0"},
+                timeout=httpx.Timeout(15.0, connect=8.0),
+                follow_redirects=False,
+            ) as response:
+                if response.status_code in {301, 302, 303, 307, 308}:
+                    location = response.headers.get("location") or ""
+                    if not location:
+                        raise HTTPException(status_code=400, detail="Uzak gorsel yonlendirmesi gecersiz")
+                    current = _normalize_import_url(urljoin(current, location), https_only=True)
+                    continue
+                if response.status_code != 200:
+                    raise HTTPException(status_code=400, detail=f"Uzak gorsel alinamadi ({response.status_code})")
+                content_type = (response.headers.get("content-type") or "").split(";", 1)[0].lower()
+                if content_type not in {"image/jpeg", "image/png", "image/webp"}:
+                    raise HTTPException(status_code=400, detail="Uzak dosya desteklenen bir gorsel degil")
+                declared = int(response.headers.get("content-length") or 0)
+                if declared > IMPORT_IMAGE_MAX_BYTES:
+                    raise HTTPException(status_code=400, detail="Uzak gorsel cok buyuk (max 8MB)")
+                chunks: List[bytes] = []
+                total = 0
+                for chunk in response.iter_bytes():
+                    total += len(chunk)
+                    if total > IMPORT_IMAGE_MAX_BYTES:
+                        raise HTTPException(status_code=400, detail="Uzak gorsel cok buyuk (max 8MB)")
+                    chunks.append(chunk)
+                return b"".join(chunks), current
+        except HTTPException:
+            raise
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=400, detail="Uzak gorsel indirilemedi") from exc
+    raise HTTPException(status_code=400, detail="Uzak gorsel cok fazla yonlendirildi")
 
 
 def _normalize_link(raw: str) -> str:
@@ -368,6 +535,7 @@ def _wp_publish_post(
     submitter_name: str,
     submitter_account_id: int,
     cover_path: str,
+    cover_credit: str = "",
     submission_id: int = 0,
     default_language: str = "tr",
     translations: Optional[Dict[str, Dict[str, str]]] = None,
@@ -376,7 +544,8 @@ def _wp_publish_post(
         return static_news.publish(submission_id, title=title, body_text=body_text,
             default_language=default_language, translations=translations or {},
             source_link=source_link, submitter_name=submitter_name,
-            submitter_account_id=submitter_account_id, cover_path=cover_path)
+            submitter_account_id=submitter_account_id, cover_path=cover_path,
+            cover_credit=cover_credit)
     token = _wp_login_token()
     author_id = _resolve_wp_author_id(conn, submitter_account_id)
     parts: List[str] = []
@@ -578,6 +747,338 @@ async def create_news_submission(
         conn.close()
 
 
+def _import_result(row: Dict[str, Any], *, duplicate: bool) -> Dict[str, Any]:
+    submission_id = int(row.get("id") or row.get("submission_id") or 0)
+    return {
+        "id": submission_id,
+        "status": str(row.get("status") or "pending").strip().lower(),
+        "url": f"{ADMIN_PANEL_BASE}/admin-v2/news/{submission_id}",
+        "duplicate": bool(duplicate),
+    }
+
+
+@router.post("/import", summary="Otomatik haber taslagi aktar")
+async def import_news_draft(
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+    x_admin_token: Optional[str] = Header(default=None),
+):
+    content_type = (request.headers.get("content-type") or "").lower()
+    upload = None
+    if content_type.startswith("application/json"):
+        try:
+            payload = await request.json()
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail="Gecersiz JSON") from exc
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="JSON nesnesi gerekli")
+    elif content_type.startswith("multipart/form-data") or content_type.startswith("application/x-www-form-urlencoded"):
+        form = await request.form()
+        payload = {}
+        for key, value in form.multi_items():
+            if key == "cover_image" and hasattr(value, "read"):
+                upload = value
+            elif key not in payload:
+                payload[key] = str(value)
+    else:
+        raise HTTPException(status_code=415, detail="application/json veya multipart/form-data gerekli")
+
+    external_id = str(payload.get("external_id") or "").strip()[:255]
+    source_url = _normalize_import_url(payload.get("source_url"))
+    source_language = str(payload.get("source_language") or "").strip().lower()[:16]
+    cover_credit = str(payload.get("cover_credit") or "").strip()[:500]
+    title_tr = str(payload.get("title_tr") or "").strip()
+    body_tr = str(payload.get("body_tr") or "").strip()
+    title_en = str(payload.get("title_en") or "").strip()
+    body_en = str(payload.get("body_en") or "").strip()
+    title_es = str(payload.get("title_es") or "").strip()
+    body_es = str(payload.get("body_es") or "").strip()
+    requested_status = str(payload.get("status") or "pending").strip().lower()
+    if not external_id:
+        raise HTTPException(status_code=400, detail="external_id zorunlu")
+    if not source_url:
+        raise HTTPException(status_code=400, detail="source_url zorunlu")
+    if not re.fullmatch(r"[a-z]{2,3}(?:-[a-z0-9]{2,8})?", source_language):
+        raise HTTPException(status_code=400, detail="source_language gecersiz")
+    if len(title_tr) < 3:
+        raise HTTPException(status_code=400, detail="title_tr zorunlu")
+    if len(body_tr) < 10:
+        raise HTTPException(status_code=400, detail="body_tr zorunlu")
+    if requested_status not in {"draft", "pending"}:
+        raise HTTPException(status_code=400, detail="status yalnizca draft veya pending olabilir")
+
+    translations = {
+        "tr": {"title": title_tr, "body_text": body_tr},
+        "en": {"title": title_en or title_tr, "body_text": body_en or body_tr},
+        "es": {"title": title_es or title_tr, "body_text": body_es or body_tr},
+    }
+    remote_cover_url = str(payload.get("cover_image_url") or "").strip()
+    if not remote_cover_url and isinstance(payload.get("cover_image"), str):
+        remote_cover_url = str(payload.get("cover_image") or "").strip()
+    if upload and remote_cover_url:
+        raise HTTPException(status_code=400, detail="Tek bir kapak gorseli kaynagi kullanin")
+
+    conn = _db_conn()
+    cover_path = ""
+    saved_cover_source_url = ""
+    try:
+        actor = _require_news_import_actor(conn, authorization, x_admin_token)
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT id, status
+            FROM mobile_news_submissions
+            WHERE LOWER(BTRIM(COALESCE(external_id,'')))=LOWER(BTRIM(%s))
+               OR BTRIM(COALESCE(source_url,''))=BTRIM(%s)
+            ORDER BY id ASC
+            LIMIT 1
+            """,
+            (external_id, source_url),
+        )
+        existing = cur.fetchone()
+        if existing:
+            return JSONResponse(_import_result(dict(existing), duplicate=True), status_code=200)
+
+        if upload:
+            upload_bytes = await upload.read()
+            await upload.close()
+            cover_path = _save_cover_bytes(upload_bytes)
+        elif remote_cover_url:
+            remote_bytes, saved_cover_source_url = await asyncio.to_thread(_download_remote_cover, remote_cover_url)
+            cover_path = _save_cover_bytes(remote_bytes)
+
+        now = _iso_now()
+        cur.execute(
+            """
+            INSERT INTO mobile_news_submissions
+            (
+                submitter_account_id, submitter_name, submitter_email,
+                title, body_text, default_language, translations,
+                source_link, source_url, source_language, external_id,
+                cover_path, cover_credit, cover_source_url,
+                status, admin_note, created_at, updated_at
+            )
+            VALUES (%s,%s,%s,%s,%s,'tr',%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,'',%s,%s)
+            RETURNING id, status
+            """,
+            (
+                int(actor["account_id"]),
+                str(actor.get("name") or "").strip(),
+                str(actor.get("email") or "").strip().lower(),
+                title_tr,
+                body_tr,
+                json.dumps(translations, ensure_ascii=False),
+                source_url,
+                source_url,
+                source_language,
+                external_id,
+                cover_path,
+                cover_credit,
+                saved_cover_source_url,
+                requested_status,
+                now,
+                now,
+            ),
+        )
+        row = dict(cur.fetchone() or {})
+        conn.commit()
+        return JSONResponse(_import_result(row, duplicate=False), status_code=201)
+    except psycopg2.IntegrityError:
+        conn.rollback()
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT id, status
+            FROM mobile_news_submissions
+            WHERE LOWER(BTRIM(COALESCE(external_id,'')))=LOWER(BTRIM(%s))
+               OR BTRIM(COALESCE(source_url,''))=BTRIM(%s)
+            ORDER BY id ASC
+            LIMIT 1
+            """,
+            (external_id, source_url),
+        )
+        existing = cur.fetchone()
+        if existing:
+            if cover_path:
+                _delete_cover_file(cover_path)
+            return JSONResponse(_import_result(dict(existing), duplicate=True), status_code=200)
+        raise HTTPException(status_code=409, detail="Haber aktarimi cakisti")
+    except HTTPException:
+        conn.rollback()
+        if cover_path:
+            _delete_cover_file(cover_path)
+        raise
+    except Exception as exc:
+        conn.rollback()
+        if cover_path:
+            _delete_cover_file(cover_path)
+        raise HTTPException(status_code=500, detail="Haber aktarilamadi") from exc
+    finally:
+        conn.close()
+
+
+@router.patch("/import/{submission_id}", summary="Otomatik haber taslagini guncelle")
+@router.put("/import/{submission_id}", summary="Otomatik haber taslagini guncelle")
+async def update_imported_news_draft(
+    submission_id: int,
+    request: Request,
+    authorization: Optional[str] = Header(default=None),
+    x_admin_token: Optional[str] = Header(default=None),
+):
+    content_type = (request.headers.get("content-type") or "").lower()
+    if not content_type.startswith("application/json"):
+        raise HTTPException(status_code=415, detail="Guncelleme icin application/json gerekli")
+    try:
+        payload = await request.json()
+    except (json.JSONDecodeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Gecersiz JSON") from exc
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="JSON nesnesi gerekli")
+
+    external_id = str(payload.get("external_id") or "").strip()[:255]
+    source_url = _normalize_import_url(payload.get("source_url"))
+    source_language = str(payload.get("source_language") or "").strip().lower()[:16]
+    cover_credit = str(payload.get("cover_credit") or "").strip()[:500]
+    title_tr = str(payload.get("title_tr") or "").strip()
+    body_tr = str(payload.get("body_tr") or "").strip()
+    title_en = str(payload.get("title_en") or "").strip()
+    body_en = str(payload.get("body_en") or "").strip()
+    title_es = str(payload.get("title_es") or "").strip()
+    body_es = str(payload.get("body_es") or "").strip()
+    requested_status = str(payload.get("status") or "pending").strip().lower()
+    if not external_id:
+        raise HTTPException(status_code=400, detail="external_id zorunlu")
+    if not source_url:
+        raise HTTPException(status_code=400, detail="source_url zorunlu")
+    if not re.fullmatch(r"[a-z]{2,3}(?:-[a-z0-9]{2,8})?", source_language):
+        raise HTTPException(status_code=400, detail="source_language gecersiz")
+    if len(title_tr) < 3:
+        raise HTTPException(status_code=400, detail="title_tr zorunlu")
+    if len(body_tr) < 10:
+        raise HTTPException(status_code=400, detail="body_tr zorunlu")
+    if requested_status not in {"draft", "pending"}:
+        raise HTTPException(status_code=400, detail="status yalnizca draft veya pending olabilir")
+
+    translations = {
+        "tr": {"title": title_tr, "body_text": body_tr},
+        "en": {"title": title_en or title_tr, "body_text": body_en or body_tr},
+        "es": {"title": title_es or title_tr, "body_text": body_es or body_tr},
+    }
+    remote_cover_url = str(payload.get("cover_image_url") or "").strip()
+    if not remote_cover_url and isinstance(payload.get("cover_image"), str):
+        remote_cover_url = str(payload.get("cover_image") or "").strip()
+
+    conn = _db_conn()
+    new_cover_path = ""
+    saved_cover_source_url = ""
+    old_cover_path = ""
+    try:
+        _require_news_import_actor(conn, authorization, x_admin_token)
+        cur = conn.cursor()
+        cur.execute(
+            """
+            SELECT id, status, COALESCE(external_id,'') AS external_id,
+                   COALESCE(cover_path,'') AS cover_path,
+                   COALESCE(cover_source_url,'') AS cover_source_url,
+                   COALESCE(wp_post_id,0) AS wp_post_id,
+                   COALESCE(submitter_name,'') AS submitter_name
+            FROM mobile_news_submissions
+            WHERE id=%s
+            FOR UPDATE
+            """,
+            (int(submission_id),),
+        )
+        existing = cur.fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Haber taslagi bulunamadi")
+        existing_status = str(existing.get("status") or "").strip().lower()
+        if existing_status not in {"draft", "pending", "approved"}:
+            raise HTTPException(status_code=409, detail="Bu durumdaki haber aktarim API'si ile guncellenemez")
+        existing_external_id = str(existing.get("external_id") or "").strip()
+        if existing_external_id and existing_external_id.lower() != external_id.lower():
+            raise HTTPException(status_code=409, detail="external_id bu haber kaydiyla eslesmiyor")
+        if existing_status == "approved" and not existing_external_id.lower().startswith("google-alert:"):
+            raise HTTPException(status_code=409, detail="Manuel yayimlanmis haber aktarim API'si ile guncellenemez")
+        if existing_status == "approved" and not static_news.enabled():
+            raise HTTPException(status_code=503, detail="Yayindaki haber guncelleme adaptoru kullanilabilir degil")
+
+        old_cover_path = str(existing.get("cover_path") or "").strip()
+        cover_path = old_cover_path
+        cover_source_url = str(existing.get("cover_source_url") or "").strip()
+        if remote_cover_url:
+            remote_bytes, saved_cover_source_url = await asyncio.to_thread(_download_remote_cover, remote_cover_url)
+            new_cover_path = _save_cover_bytes(remote_bytes)
+            cover_path = new_cover_path
+            cover_source_url = saved_cover_source_url
+
+        now = _iso_now()
+        next_status = "approved" if existing_status == "approved" else requested_status
+        cur.execute(
+            """
+            UPDATE mobile_news_submissions
+            SET title=%s, body_text=%s, default_language='tr', translations=%s::jsonb,
+                source_link=%s, source_url=%s, source_language=%s, external_id=%s,
+                cover_path=%s, cover_credit=%s, cover_source_url=%s,
+                status=%s, updated_at=%s
+            WHERE id=%s
+            RETURNING id, status
+            """,
+            (
+                title_tr,
+                body_tr,
+                json.dumps(translations, ensure_ascii=False),
+                source_url,
+                source_url,
+                source_language,
+                external_id,
+                cover_path,
+                cover_credit,
+                cover_source_url,
+                next_status,
+                now,
+                int(submission_id),
+            ),
+        )
+        row = dict(cur.fetchone() or {})
+        if existing_status == "approved":
+            static_news.publish(
+                submission_id,
+                post_id=int(existing.get("wp_post_id") or 0),
+                title=title_tr,
+                body_text=body_tr,
+                default_language="tr",
+                translations=translations,
+                source_link=source_url,
+                submitter_name=str(existing.get("submitter_name") or "").strip(),
+                cover_path=cover_path,
+                cover_credit=cover_credit,
+            )
+        conn.commit()
+        _invalidate_discover_cache()
+        if new_cover_path and old_cover_path and old_cover_path != new_cover_path:
+            _delete_cover_file(old_cover_path)
+        result = _import_result(row, duplicate=False)
+        result["updated"] = True
+        return result
+    except psycopg2.IntegrityError as exc:
+        conn.rollback()
+        if new_cover_path:
+            _delete_cover_file(new_cover_path)
+        raise HTTPException(status_code=409, detail="external_id veya source_url baska haberde kullaniliyor") from exc
+    except HTTPException:
+        conn.rollback()
+        if new_cover_path:
+            _delete_cover_file(new_cover_path)
+        raise
+    except Exception as exc:
+        conn.rollback()
+        if new_cover_path:
+            _delete_cover_file(new_cover_path)
+        raise HTTPException(status_code=500, detail="Haber taslagi guncellenemedi") from exc
+    finally:
+        conn.close()
+
+
 @router.get("/manage/items", summary="Editör/Super admin: haber talepleri")
 def list_manage_news_items(
     authorization: Optional[str] = Header(default=None),
@@ -627,7 +1128,12 @@ def list_manage_news_items(
                     "default_language": _normalize_news_language(r.get("default_language")),
                     "translations": r.get("translations") if isinstance(r.get("translations"), dict) else {},
                     "source_link": (r.get("source_link") or "").strip(),
+                    "external_id": (r.get("external_id") or "").strip(),
+                    "source_url": (r.get("source_url") or r.get("source_link") or "").strip(),
+                    "source_language": (r.get("source_language") or "tr").strip(),
                     "cover_url": cover,
+                    "cover_credit": (r.get("cover_credit") or "").strip(),
+                    "cover_source_url": (r.get("cover_source_url") or "").strip(),
                     "status": (r.get("status") or "").strip(),
                     "admin_note": (r.get("admin_note") or "").strip(),
                     "created_at": (r.get("created_at") or "").strip(),
@@ -729,7 +1235,8 @@ async def update_manage_news_item(
                 translations=saved.get("translations") or {},
                 source_link=saved.get("source_link") or "",
                 submitter_name=saved.get("submitter_name") or "",
-                cover_path=saved.get("cover_path") or "")
+                cover_path=saved.get("cover_path") or "",
+                cover_credit=saved.get("cover_credit") or "")
         conn.commit()
         _invalidate_discover_cache()
         return {"ok": True, "submission_id": int(submission_id)}
@@ -785,6 +1292,7 @@ def approve_manage_news_item(
             submitter_name=(row.get("submitter_name") or "").strip(),
             submitter_account_id=int(row.get("submitter_account_id") or 0),
             cover_path=(row.get("cover_path") or "").strip(),
+            cover_credit=(row.get("cover_credit") or "").strip(),
         )
         now = _iso_now()
         cur.execute(
@@ -987,6 +1495,7 @@ def admin_approve_news_submission(
             submitter_name=(row.get("submitter_name") or "").strip(),
             submitter_account_id=int(row.get("submitter_account_id") or 0),
             cover_path=(row.get("cover_path") or "").strip(),
+            cover_credit=(row.get("cover_credit") or "").strip(),
         )
         now = _iso_now()
         cur.execute(
