@@ -1,17 +1,43 @@
 window.DM_PRODUCT = window.DM_PRODUCT || {"title": "Ankara Dans Festivali FULLPASS", "description": "Ankara International Dance Festival 2026; dünya ve Türkiye yıldızlarını, 20’den fazla ülkeden sosyal dansçıları, sabaha kadar süren partileri ve unutulmaz workshopları başkentte buluşturuyor.", "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png", "gallery": ["/wp-content/uploads/2026/06/turkcefiyat-600x899.png", "/wp-content/uploads/2026/06/turkcefiyat-scaled.png", "/wp-content/uploads/2026/06/ingilizcefiyat-scaled.png"], "variations": [{"id": 3768, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Fullpass", "packet": "Fullpass", "nights": "Yok", "room": "Yok", "price": 5500, "regularPrice": 7500, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}, {"id": 3769, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Oda + Fullpass - 2 Gece - 1 Kişilik Oda", "packet": "Oda + Fullpass", "nights": "2 Gece", "room": "1 Kişilik Oda", "price": 17000, "regularPrice": 17000, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}, {"id": 3770, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Oda + Fullpass - 2 Gece - 2 Kişilik Oda", "packet": "Oda + Fullpass", "nights": "2 Gece", "room": "2 Kişilik Oda", "price": 14000, "regularPrice": 14000, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}, {"id": 3771, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Oda + Fullpass - 2 Gece - 3 Kişilik Oda", "packet": "Oda + Fullpass", "nights": "2 Gece", "room": "3 Kişilik Oda", "price": 12500, "regularPrice": 12500, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}, {"id": 3772, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Oda + Fullpass - 2 Gece - 4 Kişilik Oda", "packet": "Oda + Fullpass", "nights": "2 Gece", "room": "4 Kişilik Oda", "price": 11000, "regularPrice": 11000, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}, {"id": 3773, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Oda + Fullpass - 3 Gece - 1 Kişilik Oda", "packet": "Oda + Fullpass", "nights": "3 Gece", "room": "1 Kişilik Oda", "price": 21000, "regularPrice": 21000, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}, {"id": 3774, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Oda + Fullpass - 3 Gece - 2 Kişilik Oda", "packet": "Oda + Fullpass", "nights": "3 Gece", "room": "2 Kişilik Oda", "price": 16000, "regularPrice": 16000, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}, {"id": 3775, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Oda + Fullpass - 3 Gece - 3 Kişilik Oda", "packet": "Oda + Fullpass", "nights": "3 Gece", "room": "3 Kişilik Oda", "price": 14500, "regularPrice": 14500, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}, {"id": 3776, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Oda + Fullpass - 3 Gece - 4 Kişilik Oda", "packet": "Oda + Fullpass", "nights": "3 Gece", "room": "4 Kişilik Oda", "price": 13000, "regularPrice": 13000, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}, {"id": 3777, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Oda + Fullpass - 4 Gece - 1 Kişilik Oda", "packet": "Oda + Fullpass", "nights": "4 Gece", "room": "1 Kişilik Oda", "price": 25000, "regularPrice": 25000, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}, {"id": 3778, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Oda + Fullpass - 4 Gece - 2 Kişilik Oda", "packet": "Oda + Fullpass", "nights": "4 Gece", "room": "2 Kişilik Oda", "price": 18000, "regularPrice": 18000, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}, {"id": 3779, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Oda + Fullpass - 4 Gece - 3 Kişilik Oda", "packet": "Oda + Fullpass", "nights": "4 Gece", "room": "3 Kişilik Oda", "price": 16500, "regularPrice": 16500, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}, {"id": 3780, "productId": 3761, "title": "Ankara Dans Festivali FULLPASS", "label": "Oda + Fullpass - 4 Gece - 4 Kişilik Oda", "packet": "Oda + Fullpass", "nights": "4 Gece", "room": "4 Kişilik Oda", "price": 15000, "regularPrice": 15000, "image": "/wp-content/uploads/2026/06/turkcefiyat-600x899.png"}]};
+const ADF_POSTER = "/wp-content/uploads/2026/11/ankara-dans-festivali-pass-konaklama-2026.webp";
+const ADF_PRODUCT_TITLE = "Ankara Dans Festivali 2026 Biletleri";
+const ADF_FALLBACK_VARIATIONS = [
+  { id: "adf-party-pass-2026", label: "Party Pass", packet: "Party Pass", nights: "Yok", room: "Yok", price: 4000 },
+  { id: "adf-day-pass-thursday-2026", label: "Day Pass - Perşembe", packet: "Day Pass", nights: "Perşembe", room: "Yok", price: 3000 },
+  { id: "adf-day-pass-friday-2026", label: "Day Pass - Cuma", packet: "Day Pass", nights: "Cuma", room: "Yok", price: 3000 },
+  { id: "adf-day-pass-saturday-2026", label: "Day Pass - Cumartesi", packet: "Day Pass", nights: "Cumartesi", room: "Yok", price: 3000 },
+  { id: "adf-day-pass-sunday-2026", label: "Day Pass - Pazar", packet: "Day Pass", nights: "Pazar", room: "Yok", price: 3000 },
+].map(item => ({ ...item, productId: 3761, title: ADF_PRODUCT_TITLE, regularPrice: item.price, image: ADF_POSTER }));
+window.DM_PRODUCT = {
+  ...window.DM_PRODUCT,
+  title: ADF_PRODUCT_TITLE,
+  image: ADF_POSTER,
+  gallery: [ADF_POSTER],
+  variations: [
+    ...(window.DM_PRODUCT?.variations || []).map(variation => ({
+      ...variation,
+      title: ADF_PRODUCT_TITLE,
+      image: ADF_POSTER,
+      ...(String(variation.id) === "3768" ? { price: 6000, regularPrice: 6000, label: "Full Pass", packet: "Full Pass" } : {}),
+      ...(variation.packet === "Oda + Fullpass" ? { packet: "Konaklamalı Full Pass" } : {}),
+    })),
+    ...ADF_FALLBACK_VARIATIONS,
+  ],
+};
 const CART_KEY = "dm_cart";
 const ORDERS_KEY = "dm_orders";
 const PROFILE_KEY = "dm_profile";
 const AUTH_KEY = "dm_auth";
 const PRODUCTS_KEY = "dm_products";
 const AUTH_ENDPOINT = "https://api2.dansmagazin.net/auth/login";
+const REGISTER_ENDPOINT = "https://api2.dansmagazin.net/auth/register";
 const AUTH_ME_ENDPOINT = "https://api2.dansmagazin.net/auth/me";
 const SSO_ENDPOINT = "https://api2.dansmagazin.net/auth/mobile-sso-session";
 const HALKODE_START_ENDPOINT = "https://api2.dansmagazin.net/payments/halkode/start";
 const HALKODE_ADMIN_ORDERS_ENDPOINT = "https://api2.dansmagazin.net/payments/halkode/admin-orders";
 const HALKODE_MY_ORDERS_ENDPOINT = "https://api2.dansmagazin.net/payments/halkode/my-orders";
 const HALKODE_ADMIN_USERS_ENDPOINT = "https://api2.dansmagazin.net/auth/admin/users";
-const FORGOT_PASSWORD_ENDPOINT = "https://api2.dansmagazin.net/auth/forgot-password";
+const FORGOT_PASSWORD_ENDPOINT = "https://api2.dansmagazin.net/auth/password-reset/request";
 const ADMIN_USER_UPDATE_ENDPOINT = "https://api2.dansmagazin.net/auth/admin/users";
 const CHANGE_PASSWORD_ENDPOINT = "https://api2.dansmagazin.net/auth/change-password";
 const DM_LANG_KEY = "dm_lang";
@@ -19,82 +45,88 @@ const DM_LANGS = ["tr", "en", "es"];
 const DM_LANG_LABELS = { tr: "🇹🇷 Türkçe", en: "🇬🇧 English", es: "🇪🇸 Español" };
 const DM_I18N = {
   tr: {
-    navHome: "Ana Sayfa", navNews: "Haberler", navShop: "Mağaza", navAccount: "Hesabım", navAdmin: "Yönetim",
+    navHome: "Ana Sayfa", navNews: "Haberler", navShop: "Mağaza", navAccount: "Giriş / Kayıt Ol", navLogout: "Çıkış", navAdmin: "Yönetim",
     storeKicker: "Dans Magazin mağaza", cartView: "Sepeti gör", secureStore: "Güvenli mağaza",
+    saleClosed: "Bu ürünün satışı kapalıdır.",
     catalogHeading: "Ürünler ve biletler", optionsLabel: "seçenek", reviewCta: "İncele",
     catalogOffline: "Diğer ürünler şu anda yüklenemedi. Mevcut etkinlik biletleri aşağıdadır.",
     optionLabel: "Seçenek", productNotFound: "Ürün bulunamadı", productLoadError: "Ürün yüklenemedi",
-    productTitle: "Ankara Dans Festivali FULLPASS",
+    productTitle: "Ankara Dans Festivali 2026 Biletleri",
     productMeta: "Ankara Dans Festivali bilet ve konaklama seçenekleri.", shopMeta: "Etkinlik biletleri ve Dans Magazin ürünleri.",
     productDescription: "Ankara International Dance Festival 2026; dünya ve Türkiye yıldızlarını, 20’den fazla ülkeden sosyal dansçıları, sabaha kadar süren partileri ve unutulmaz workshopları başkentte buluşturuyor.",
     onSale: "Satışta", packet: "Paket", nights: "Gün seçimi", room: "Oda seçimi", qty: "Adet", addToCart: "Sepete ekle", addedToCart: "Ürün sepete eklendi.",
     choosePacket: "Paket seçin", chooseNights: "Gün seçin", chooseRoom: "Oda seçin", image: "Görsel", noImage: "Ürün görseli yok",
     cartTitle: "Sepet", cartMeta: "Sepetinizdeki ürünleri kontrol edin.", emptyCart: "Sepet boş", emptyCartText: "Sepetinizde ürün bulunmuyor.", backToShop: "Mağazaya dön", continueShopping: "Alışverişe devam et", checkoutGo: "Ödemeye geç", remove: "Sil", total: "Toplam", editCart: "Sepeti düzenle",
     checkoutTitle: "Ödeme", checkoutMeta: "Sipariş bilgilerinizi tamamlayın.", securePayment: "Güvenli ödeme", completeInfo: "Bilgileri tamamla", completeInfoText: "Bilgilerinizi tamamlayarak güvenli ödeme adımına geçin.",
-    fullName: "Ad Soyad", email: "E-posta", phone: "Telefon", paymentMethod: "Ödeme yöntemi", halkodePay: "Halk Öde ile öde", cardName: "Kart üzerindeki ad soyad", cardNumber: "Kart numarası", expiryMonth: "Son kullanma ayı", expiryYear: "Son kullanma yılı", note: "Not", completeOrder: "Siparişi tamamla", orderSummary: "Sipariş özeti",
+    fullName: "Ad Soyad", email: "E-posta", phone: "Telefon", paymentMethod: "Ödeme yöntemi", halkodePay: "Halk Öde ile öde", cardName: "Kart üzerindeki ad soyad", cardNumber: "Kart numarası", expiryDate: "Son kullanma tarihi", invalidExpiry: "Geçerli bir son kullanma tarihi girin (AA/YY).", note: "Not", completeOrder: "Siparişi tamamla", orderSummary: "Sipariş özeti",
     preparingOrder: "Sipariş hazırlanıyor...", payWithHalkode: "Halk Öde ile öde", paymentStartError: "Ödeme başlatılamadı.",
     paymentSuccess: "Ödeme başarılı", paymentPending: "Ödeme kontrol ediliyor", paymentFailed: "Ödeme tamamlanamadı",
     paymentSuccessText: "Ödemeniz doğrulandı. Bilet kaydınız oluşturulmak üzere app hesabınıza aktarılıyor.",
     paymentPendingText: "Banka sonucu henüz kesinleşmedi. Lütfen birkaç dakika sonra siparişlerinizi kontrol edin.",
-    paymentFailedText: "Ödeme sonucu başarısız veya iptal edildi. Kartınızdan çekim yapılmadıysa tekrar deneyebilirsiniz.",
+    paymentFailedText: "Ödemeniz tamamlanamadı. Sepetiniz korundu; ödeme bilgilerinizi kontrol ederek yeniden deneyebilirsiniz.", retryPayment: "Tekrar dene",
     transactionNo: "İşlem numarası", myTickets: "Dijital Biletlerim", backToProduct: "Ürüne dön",
     orderCreated: "Siparişiniz oluşturuldu", orderNo: "Sipariş numaranız", goOrders: "Siparişlerime git",
     values: {
-      "Fullpass": "Fullpass", "Oda + Fullpass": "Oda + Fullpass", "Yok": "Yok",
+      "Fullpass": "Full Pass", "Full Pass": "Full Pass", "Oda + Fullpass": "Konaklamalı Full Pass", "Konaklamalı Full Pass": "Konaklamalı Full Pass", "Yarışma Kaydı": "Yarışma Kaydı", "Party Pass": "Party Pass", "Day Pass": "Day Pass", "Yok": "Yok",
+      "Perşembe": "Perşembe", "Cuma": "Cuma", "Cumartesi": "Cumartesi", "Pazar": "Pazar",
       "2 Gece": "2 Gece", "3 Gece": "3 Gece", "4 Gece": "4 Gece",
       "1 Kişilik Oda": "1 Kişilik Oda", "2 Kişilik Oda": "2 Kişilik Oda", "3 Kişilik Oda": "3 Kişilik Oda", "4 Kişilik Oda": "4 Kişilik Oda"
     }
   },
   en: {
-    navHome: "Home", navNews: "News", navShop: "Store", navAccount: "My Account", navAdmin: "Admin",
+    navHome: "Home", navNews: "News", navShop: "Store", navAccount: "Sign in / Register", navLogout: "Sign out", navAdmin: "Admin",
     storeKicker: "Dans Magazin store", cartView: "View cart", secureStore: "Secure store",
+    saleClosed: "This product is no longer on sale.",
     catalogHeading: "Products and tickets", optionsLabel: "options", reviewCta: "View",
     catalogOffline: "Other products could not be loaded right now. The available event tickets are shown below.",
     optionLabel: "Option", productNotFound: "Product not found", productLoadError: "Product could not be loaded",
-    productTitle: "Ankara Dance Festival FULLPASS",
+    productTitle: "Ankara Dance Festival 2026 Tickets",
     productMeta: "Ankara Dance Festival ticket and accommodation options.", shopMeta: "Event tickets and Dans Magazin products.",
     productDescription: "Ankara International Dance Festival 2026 brings world and Turkish stars, social dancers from more than 20 countries, parties until dawn and unforgettable workshops together in the capital.",
     onSale: "On sale", packet: "Package", nights: "Stay duration", room: "Room option", qty: "Quantity", addToCart: "Add to cart", addedToCart: "Product added to cart.",
     choosePacket: "Choose package", chooseNights: "Choose duration", chooseRoom: "Choose room", image: "Image", noImage: "No product image",
     cartTitle: "Cart", cartMeta: "Review the products in your cart.", emptyCart: "Cart is empty", emptyCartText: "There are no products in your cart.", backToShop: "Back to store", continueShopping: "Continue shopping", checkoutGo: "Proceed to payment", remove: "Remove", total: "Total", editCart: "Edit cart",
     checkoutTitle: "Payment", checkoutMeta: "Complete your order details.", securePayment: "Secure payment", completeInfo: "Complete details", completeInfoText: "Complete your details to continue to secure payment.",
-    fullName: "Full name", email: "Email", phone: "Phone", paymentMethod: "Payment method", halkodePay: "Pay with Halk Öde", cardName: "Name on card", cardNumber: "Card number", expiryMonth: "Expiry month", expiryYear: "Expiry year", note: "Note", completeOrder: "Complete order", orderSummary: "Order summary",
+    fullName: "Full name", email: "Email", phone: "Phone", paymentMethod: "Payment method", halkodePay: "Pay with Halk Öde", cardName: "Name on card", cardNumber: "Card number", expiryDate: "Expiry date", invalidExpiry: "Enter a valid expiry date (MM/YY).", note: "Note", completeOrder: "Complete order", orderSummary: "Order summary",
     preparingOrder: "Preparing order...", payWithHalkode: "Pay with Halk Öde", paymentStartError: "Payment could not be started.",
     paymentSuccess: "Payment successful", paymentPending: "Payment is being checked", paymentFailed: "Payment could not be completed",
     paymentSuccessText: "Your payment has been verified. Your ticket record is being sent to your app account.",
     paymentPendingText: "The bank result is not final yet. Please check your orders again in a few minutes.",
-    paymentFailedText: "The payment failed or was cancelled. If your card was not charged, you can try again.",
+    paymentFailedText: "Your payment could not be completed. Your cart is saved; check your payment details and try again.", retryPayment: "Try again",
     transactionNo: "Transaction number", myTickets: "My digital tickets", backToProduct: "Back to product",
     orderCreated: "Your order has been created", orderNo: "Order number", goOrders: "Go to my orders",
     values: {
-      "Fullpass": "Fullpass", "Oda + Fullpass": "Room + Fullpass", "Yok": "None",
+      "Fullpass": "Full Pass", "Full Pass": "Full Pass", "Oda + Fullpass": "Accommodation + Full Pass", "Konaklamalı Full Pass": "Accommodation + Full Pass", "Yarışma Kaydı": "Competition Registration", "Party Pass": "Party Pass", "Day Pass": "Day Pass", "Yok": "None",
+      "Perşembe": "Thursday", "Cuma": "Friday", "Cumartesi": "Saturday", "Pazar": "Sunday",
       "2 Gece": "2 nights", "3 Gece": "3 nights", "4 Gece": "4 nights",
       "1 Kişilik Oda": "Single room", "2 Kişilik Oda": "Double room", "3 Kişilik Oda": "Triple room", "4 Kişilik Oda": "Quadruple room"
     }
   },
   es: {
-    navHome: "Inicio", navNews: "Noticias", navShop: "Tienda", navAccount: "Mi cuenta", navAdmin: "Admin",
+    navHome: "Inicio", navNews: "Noticias", navShop: "Tienda", navAccount: "Entrar / Registrarse", navLogout: "Cerrar sesión", navAdmin: "Admin",
     storeKicker: "Tienda Dans Magazin", cartView: "Ver carrito", secureStore: "Tienda segura",
+    saleClosed: "Este producto ya no está a la venta.",
     catalogHeading: "Productos y entradas", optionsLabel: "opciones", reviewCta: "Ver",
     catalogOffline: "Otros productos no se pudieron cargar ahora. Las entradas disponibles se muestran abajo.",
     optionLabel: "Opción", productNotFound: "Producto no encontrado", productLoadError: "No se pudo cargar el producto",
-    productTitle: "Ankara Dance Festival FULLPASS",
+    productTitle: "Entradas Ankara Dance Festival 2026",
     productMeta: "Opciones de entradas y alojamiento para Ankara Dance Festival.", shopMeta: "Entradas para eventos y productos de Dans Magazin.",
     productDescription: "Ankara International Dance Festival 2026 reúne en la capital a estrellas mundiales y turcas, bailarines sociales de más de 20 países, fiestas hasta el amanecer y talleres inolvidables.",
     onSale: "En venta", packet: "Paquete", nights: "Duración", room: "Opción de habitación", qty: "Cantidad", addToCart: "Añadir al carrito", addedToCart: "Producto añadido al carrito.",
     choosePacket: "Elige paquete", chooseNights: "Elige duración", chooseRoom: "Elige habitación", image: "Imagen", noImage: "Sin imagen de producto",
     cartTitle: "Carrito", cartMeta: "Revisa los productos de tu carrito.", emptyCart: "El carrito está vacío", emptyCartText: "No hay productos en tu carrito.", backToShop: "Volver a la tienda", continueShopping: "Seguir comprando", checkoutGo: "Ir al pago", remove: "Eliminar", total: "Total", editCart: "Editar carrito",
     checkoutTitle: "Pago", checkoutMeta: "Completa los datos de tu pedido.", securePayment: "Pago seguro", completeInfo: "Completa los datos", completeInfoText: "Completa tus datos para continuar al pago seguro.",
-    fullName: "Nombre completo", email: "Email", phone: "Teléfono", paymentMethod: "Método de pago", halkodePay: "Pagar con Halk Öde", cardName: "Nombre en la tarjeta", cardNumber: "Número de tarjeta", expiryMonth: "Mes de vencimiento", expiryYear: "Año de vencimiento", note: "Nota", completeOrder: "Completar pedido", orderSummary: "Resumen del pedido",
+    fullName: "Nombre completo", email: "Email", phone: "Teléfono", paymentMethod: "Método de pago", halkodePay: "Pagar con Halk Öde", cardName: "Nombre en la tarjeta", cardNumber: "Número de tarjeta", expiryDate: "Fecha de vencimiento", invalidExpiry: "Introduce una fecha válida (MM/AA).", note: "Nota", completeOrder: "Completar pedido", orderSummary: "Resumen del pedido",
     preparingOrder: "Preparando pedido...", payWithHalkode: "Pagar con Halk Öde", paymentStartError: "No se pudo iniciar el pago.",
     paymentSuccess: "Pago exitoso", paymentPending: "Pago en verificación", paymentFailed: "No se pudo completar el pago",
     paymentSuccessText: "Tu pago fue verificado. El registro de tu entrada se enviará a tu cuenta de la app.",
     paymentPendingText: "El resultado bancario aún no es definitivo. Revisa tus pedidos nuevamente en unos minutos.",
-    paymentFailedText: "El pago falló o fue cancelado. Si no se realizó el cargo en tu tarjeta, puedes intentarlo de nuevo.",
+    paymentFailedText: "No se pudo completar el pago. Tu carrito está guardado; revisa los datos de pago e inténtalo de nuevo.", retryPayment: "Intentar de nuevo",
     transactionNo: "Número de operación", myTickets: "Mis entradas digitales", backToProduct: "Volver al producto",
     orderCreated: "Tu pedido fue creado", orderNo: "Número de pedido", goOrders: "Ir a mis pedidos",
     values: {
-      "Fullpass": "Fullpass", "Oda + Fullpass": "Habitación + Fullpass", "Yok": "Ninguno",
+      "Fullpass": "Full Pass", "Full Pass": "Full Pass", "Oda + Fullpass": "Alojamiento + Full Pass", "Konaklamalı Full Pass": "Alojamiento + Full Pass", "Yarışma Kaydı": "Inscripción a la competición", "Party Pass": "Party Pass", "Day Pass": "Day Pass", "Yok": "Ninguno",
+      "Perşembe": "Jueves", "Cuma": "Viernes", "Cumartesi": "Sábado", "Pazar": "Domingo",
       "2 Gece": "2 noches", "3 Gece": "3 noches", "4 Gece": "4 noches",
       "1 Kişilik Oda": "Habitación individual", "2 Kişilik Oda": "Habitación doble", "3 Kişilik Oda": "Habitación triple", "4 Kişilik Oda": "Habitación cuádruple"
     }
@@ -223,7 +255,11 @@ const auth = () => {
   }
   return session ? { ...session, role: normalizeRole(session.role, session.email) } : null;
 };
-const saveAuth = value => value ? localStorage.setItem(AUTH_KEY, JSON.stringify(value)) : localStorage.removeItem(AUTH_KEY);
+const saveAuth = value => {
+  if (value) localStorage.setItem(AUTH_KEY, JSON.stringify(value));
+  else localStorage.removeItem(AUTH_KEY);
+  window.dispatchEvent(new CustomEvent("dm:auth-changed"));
+};
 const testProducts = () => JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]");
 const saveTestProducts = value => localStorage.setItem(PRODUCTS_KEY, JSON.stringify(value));
 const liveProduct = () => {
@@ -289,9 +325,63 @@ async function loadCatalogProduct() {
     const response = await fetch("https://api2.dansmagazin.net/commerce/products", { headers: { Accept: "application/json" } });
     if (!response.ok) return;
     const payload = await response.json();
-    const item = (payload.items || []).find(row => String(row.source_product_id || "") === sourceId);
+    const item = (payload.items || []).find(row =>
+      String(row.source_product_id || "") === sourceId || String(row.legacy_woo_product_id || "") === sourceId,
+    );
     if (!item) return;
-    window.DM_PRODUCT = { ...current, title: item.name || current.title, description: item.description || current.description, image: item.image_url || current.image };
+    const catalogVariations = new Map(
+      (item.variations || []).map(variation => [String(variation.source_variation_id || ""), variation]),
+    );
+    const mappedCatalogIds = new Set();
+    const mapCatalogVariation = (catalogVariation, fallback = {}) => {
+      const optionPath = Array.isArray(catalogVariation.metadata?.option_path)
+        ? catalogVariation.metadata.option_path.filter(Boolean)
+        : [];
+      return {
+        ...fallback,
+        id: String(catalogVariation.source_variation_id || `catalog-${catalogVariation.id}`),
+        productId: fallback.productId || sourceId,
+        title: item.name || current.title,
+        label: catalogVariation.name || optionPath.join(" - "),
+        packet: optionPath[0] || fallback.packet || catalogVariation.name,
+        nights: optionPath[1] || fallback.nights || "Yok",
+        room: optionPath[2] || fallback.room || "Yok",
+        price: Number(catalogVariation.price || 0),
+        regularPrice: Number(catalogVariation.price || 0),
+        image: catalogVariation.metadata?.image_url || item.image_url || ADF_POSTER,
+        catalogVariationId: Number(catalogVariation.id),
+        productSourceId: String(item.source_product_id || sourceId),
+      };
+    };
+    const variations = (current.variations || []).map(variation => {
+      const catalogVariation = catalogVariations.get(String(variation.id || ""));
+      if (!catalogVariation) return variation;
+      mappedCatalogIds.add(Number(catalogVariation.id));
+      return mapCatalogVariation(catalogVariation, variation);
+    });
+    (item.variations || []).forEach(catalogVariation => {
+      if (!mappedCatalogIds.has(Number(catalogVariation.id))) variations.push(mapCatalogVariation(catalogVariation));
+    });
+    window.DM_PRODUCT = {
+      ...current,
+      title: item.name || current.title,
+      description: item.description || current.description,
+      image: item.image_url || ADF_POSTER,
+      gallery: [item.image_url || ADF_POSTER],
+      variations,
+    };
+
+    const refreshedCart = cart().map(cartItem => {
+      const variation = variations.find(candidate => String(candidate.id) === String(cartItem.id));
+      if (!variation?.catalogVariationId) return cartItem;
+      return {
+        ...cartItem,
+        catalogVariationId: variation.catalogVariationId,
+        productSourceId: variation.productSourceId,
+        variationSnapshot: { ...(cartItem.variationSnapshot || {}), ...variation },
+      };
+    });
+    saveCart(refreshedCart);
   } catch (_) {
     // Keep the page's embedded snapshot available when the catalog API is unavailable.
   }
@@ -469,6 +559,19 @@ async function loginWithApi(email, password) {
   try { payload = await response.json(); } catch (error) {}
   if (!response.ok) {
     throw new Error(payload.detail || payload.message || "Giriş yapılamadı");
+  }
+  return sessionFromApiPayload(payload, email);
+}
+async function registerWithApi(name, email, password) {
+  const response = await fetch(REGISTER_ENDPOINT, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name, email, password, remember_me: true }),
+  });
+  let payload = {};
+  try { payload = await response.json(); } catch (error) {}
+  if (!response.ok) {
+    throw new Error(payload.detail || payload.message || "Üyelik oluşturulamadı");
   }
   return sessionFromApiPayload(payload, email);
 }
@@ -679,12 +782,40 @@ const cartWooProductId = item => {
   const raw = String(item?.testProductId || "");
   return raw.startsWith("woo-") ? raw.slice(4) : "";
 };
+const isLegacyProductActive = productId => {
+  const id = String(productId || "").trim();
+  if (!id) return true;
+  const visibility = window.DM_LEGACY_VISIBILITY;
+  return !(visibility instanceof Map) || !visibility.has(id) || visibility.get(id) !== false;
+};
+function pruneInactiveCartItems() {
+  const activeCatalogVariationIds = new Set(
+    (window.DM_PUBLIC_CATALOG || []).flatMap(product =>
+      (product.variations || []).map(variation => Number(variation.id)),
+    ),
+  );
+  const items = cart();
+  const filtered = items.filter(item => {
+    if (item.catalogVariationId && !activeCatalogVariationIds.has(Number(item.catalogVariationId))) return false;
+    return isLegacyProductActive(cartWooProductId(item));
+  });
+  if (filtered.length !== items.length) saveCart(filtered);
+}
 function cartTotal() {
   return cartRows().reduce((sum, item) => sum + item.variation.price * item.qty, 0);
 }
 function initProduct() {
   const form = document.querySelector("[data-product-form]");
   if (!form) return;
+  const legacyProductId = String(window.DM_PRODUCT?.variations?.[0]?.productId || "").trim();
+  if (!isLegacyProductActive(legacyProductId)) {
+    form.querySelectorAll("input, select, button").forEach(control => { control.disabled = true; });
+    const submit = form.querySelector("button[type='submit']");
+    if (submit) submit.textContent = tx("saleClosed");
+    const note = document.querySelector("[data-shop-note]");
+    if (note) note.textContent = tx("saleClosed");
+    return;
+  }
   const packet = form.querySelector("[data-product-packet]");
   const nights = form.querySelector("[data-product-nights]");
   const room = form.querySelector("[data-product-room]");
@@ -711,11 +842,11 @@ function initProduct() {
     }));
   }
   const unique = values => [...new Set(values.filter(Boolean))];
-  const fill = (select, values, placeholder, preferred = "") => {
-    select.innerHTML = values.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(trValue(value))}</option>`).join("");
+  const fill = (select, values, placeholder, preferred = "", requireChoice = false) => {
+    select.innerHTML = `${requireChoice ? `<option value="">${escapeHtml(placeholder)}</option>` : ""}${values.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(trValue(value))}</option>`).join("")}`;
     if (!values.length) select.innerHTML = `<option value="">${escapeHtml(placeholder)}</option>`;
     if (preferred && values.includes(preferred)) select.value = preferred;
-    select.disabled = values.length <= 1;
+    select.disabled = !requireChoice && values.length <= 1;
   };
   const update = (requestedId = "") => {
     const variations = window.DM_PRODUCT.variations || [];
@@ -730,7 +861,7 @@ function initProduct() {
     }
     const packetVariations = variations.filter(item => item.packet === packet.value);
     const nightValues = unique(packetVariations.map(item => item.nights));
-    fill(nights, nightValues, tx("chooseNights"), requested?.nights || currentNights);
+    fill(nights, nightValues, tx("chooseNights"), requested?.nights || currentNights, packet.value === "Day Pass");
     if (requestedId) {
       if (requested && nightValues.includes(requested.nights)) nights.value = requested.nights;
     }
@@ -741,7 +872,11 @@ function initProduct() {
       if (requested && roomValues.includes(requested.room)) room.value = requested.room;
     }
     const variation = variations.find(item => item.packet === packet.value && item.nights === nights.value && item.room === room.value);
-    if (!variation) return null;
+    if (!variation) {
+      price.textContent = "";
+      detail.textContent = packet.value === "Day Pass" ? tx("chooseNights") : "";
+      return null;
+    }
     price.textContent = money(variation.price);
     detail.textContent = translateVariationLabel(variation);
     return variation;
@@ -755,18 +890,25 @@ function initProduct() {
     event.preventDefault();
     const variation = update() || (window.DM_PRODUCT.variations || [])[0];
     if (!variation) return;
-    const quantity = Math.max(1, Number(qty.value || 1));
+    const registrationReferenceRaw = new URLSearchParams(location.search).get("registration") || "";
+    const registrationReference = /^ADF-[A-F0-9]{10}$/i.test(registrationReferenceRaw) ? registrationReferenceRaw.toUpperCase() : "";
+    const isCompetitionRegistration = String(variation.id) === "adf-competition-registration-2026";
+    const quantity = isCompetitionRegistration ? 1 : Math.max(1, Number(qty.value || 1));
     const nextCart = cart();
     const current = nextCart.find(item => String(item.id) === String(variation.id));
     if (current) {
-      current.qty += quantity;
+      current.qty = isCompetitionRegistration ? 1 : current.qty + quantity;
+      if (registrationReference) current.registrationReference = registrationReference;
     } else {
       nextCart.push({
         id: variation.id,
         qty: quantity,
+        catalogVariationId: variation.catalogVariationId || null,
+        productSourceId: variation.productSourceId || "",
         productId: variation.productId || "",
         productTitle: variation.title || window.DM_PRODUCT?.title || "Ürün",
         productDescription: window.DM_PRODUCT?.description || "",
+        registrationReference: registrationReference || null,
         variationSnapshot: { ...variation },
         addedAt: new Date().toISOString(),
       });
@@ -779,7 +921,6 @@ function initProduct() {
   });
 }
 async function loadCommerceShopProducts() {
-  if (!document.querySelector("[data-shop-catalog]")) return;
   try {
     const [response, visibilityResponse] = await Promise.all([
       fetch("https://api2.dansmagazin.net/commerce/products", { headers: { Accept: "application/json" }, cache: "no-store" }),
@@ -871,6 +1012,10 @@ function renderSharedShop() {
     return;
   }
   if (!products) {
+    if (legacy) {
+      legacy.hidden = false;
+      legacy.style.display = "";
+    }
     catalog.innerHTML = `<p class="dm-shop-note" role="status">${tx("catalogOffline")}</p>`;
     return;
   }
@@ -965,23 +1110,30 @@ function initCheckout() {
   const halkodeState = paymentParams.get("halkode_status");
   const halkodeInvoice = paymentParams.get("invoice_id") || "";
   if (halkodeState) {
+    const failedPayment = !["paid", "pending"].includes(halkodeState);
+    document.documentElement.classList.add("dm-payment-result");
+    document.documentElement.classList.toggle("dm-payment-failed", failedPayment);
     const savedProfile = profile();
     if (halkodeState === "paid" && halkodeInvoice && rows.length && !orders().some(order => order.id === halkodeInvoice)) {
       saveOrders([{ id: halkodeInvoice, status: "completed", paymentStatus: "paid", source: "halkode", customer: savedProfile, items: rows, total: cartTotal(), createdAt: new Date().toISOString() }, ...orders()]);
       saveCart([]);
     }
-    form.hidden = halkodeState === "paid";
+    document.querySelector(".dm-checkout-grid")?.setAttribute("hidden", "");
     summary.innerHTML = "";
     if (result) {
       result.hidden = false;
+      result.classList.toggle("is-failed", failedPayment);
       const title = halkodeState === "paid" ? tx("paymentSuccess") : halkodeState === "pending" ? tx("paymentPending") : tx("paymentFailed");
       const orderItems = rows.length ? rows : (orders().find(order => order.id === halkodeInvoice)?.items || []);
       const hasInternalProduct = orderItems.some(item => item.catalogVariationId);
+      const hasSignedInAccount = Boolean(auth()?.token && auth()?.email);
       const message = halkodeState === "paid" && hasInternalProduct
-        ? "Ödemeniz doğrulandı. Siparişinizi Hesabım bölümünde görebilirsiniz."
+        ? hasSignedInAccount
+          ? "Ödemeniz doğrulandı. Siparişinizi Hesabım bölümünde görebilirsiniz."
+          : "Ödemeniz doğrulandı. Sipariş ve varsa QR bilet bilgileriniz e-posta adresinize gönderilecektir."
         : halkodeState === "paid" && orderItems.length ? tx("paymentSuccessText")
         : halkodeState === "paid" ? "Ödemeniz doğrulandı. Sipariş numaranızı saklayın." : halkodeState === "pending" ? tx("paymentPendingText") : tx("paymentFailedText");
-      result.innerHTML = `<span class="dm-shop-badge">Halk Öde</span><h2>${title}</h2><p>${message}</p>${halkodeInvoice ? `<p>${tx("transactionNo")}: <strong>${escapeHtml(halkodeInvoice)}</strong></p>` : ""}<div class="dm-shop-actions">${halkodeState === "paid" && orderItems.length && !hasInternalProduct ? `<a class="dm-shop-button" data-open-app-tickets href="dansmagazin://profile/tickets">${tx("myTickets")}</a>` : ""}<a class="dm-shop-button subtle" href="${withLang(hasInternalProduct ? "/magaza/" : "/urun/ankara-dans-festivali-fullpass/")}">${hasInternalProduct ? tx("backToShop") : tx("backToProduct")}</a></div>`;
+      result.innerHTML = `<span class="dm-shop-badge">Halk Öde</span><h2>${title}</h2><p>${message}</p>${halkodeInvoice ? `<p>${tx("transactionNo")}: <strong>${escapeHtml(halkodeInvoice)}</strong></p>` : ""}<div class="dm-shop-actions">${failedPayment ? `<a class="dm-shop-button" href="${withLang("/odeme/")}">${tx("retryPayment")}</a>` : ""}${halkodeState === "paid" && orderItems.length && !hasInternalProduct ? `<a class="dm-shop-button" data-open-app-tickets href="dansmagazin://profile/tickets">${tx("myTickets")}</a>` : ""}<a class="dm-shop-button subtle" href="${withLang(hasInternalProduct ? "/magaza/" : "/urun/ankara-dans-festivali-fullpass/")}">${hasInternalProduct ? tx("backToShop") : tx("backToProduct")}</a></div>`;
       result.querySelector("[data-open-app-tickets]")?.addEventListener("click", () => setTimeout(() => { try { window.close(); } catch (error) {} }, 350));
     }
     return;
@@ -993,12 +1145,8 @@ function initCheckout() {
   }
   const internalItems = rows.some(item => item.catalogVariationId);
   const checkoutSession = auth();
-  if (internalItems && (!checkoutSession?.token || !checkoutSession?.email)) {
-    summary.innerHTML = `<p>Bu ürünün siparişini hesabınıza bağlamak için giriş yapın.</p><a class="dm-shop-button" href="${withLang("/hesabim/?return=%2Fodeme%2F")}">Giriş yap</a>`;
-    form.hidden = true;
-    return;
-  }
-  if (internalItems && form.dataset.sessionVerified !== checkoutSession.token) {
+  const signedInCheckout = Boolean(checkoutSession?.token && checkoutSession?.email);
+  if (internalItems && signedInCheckout && form.dataset.sessionVerified !== checkoutSession.token) {
     form.hidden = true;
     summary.innerHTML = "<p>Oturum kontrol ediliyor...</p>";
     fetch(AUTH_ME_ENDPOINT, { headers: { Authorization: `Bearer ${checkoutSession.token}` }, cache: "no-store" })
@@ -1030,9 +1178,8 @@ function initCheckout() {
   checkoutLabels[3].querySelector("option").textContent = tx("halkodePay");
   setLabelText(checkoutLabels[4], tx("cardName"));
   setLabelText(checkoutLabels[5], tx("cardNumber"));
-  setLabelText(checkoutLabels[6], tx("expiryMonth"));
-  setLabelText(checkoutLabels[7], tx("expiryYear"));
-  setLabelText(checkoutLabels[9], tx("note"));
+  setLabelText(checkoutLabels[6], tx("expiryDate"));
+  setLabelText(checkoutLabels[8], tx("note"));
   checkoutPanel.querySelector("button[type='submit']").textContent = tx("completeOrder");
   document.querySelector(".dm-checkout-grid aside h2").textContent = tx("orderSummary");
   const savedProfile = profile();
@@ -1040,18 +1187,57 @@ function initCheckout() {
     const field = form.querySelector(`[name="${name}"]`);
     if (field && savedProfile[name]) field.value = savedProfile[name];
   });
-  if (internalItems) {
+  if (internalItems && signedInCheckout) {
     const emailField = form.querySelector('[name="email"]');
     emailField.value = checkoutSession.email;
     emailField.readOnly = true;
   }
+  let guestNote = form.querySelector("[data-guest-checkout-note]");
+  if (!guestNote) {
+    guestNote = document.createElement("p");
+    guestNote.className = "dm-shop-note";
+    guestNote.dataset.guestCheckoutNote = "";
+    form.querySelector("p:not(.dm-shop-note)")?.after(guestNote);
+  }
+  guestNote.textContent = signedInCheckout
+    ? "Siparişiniz giriş yaptığınız DansMagazin hesabına bağlanacaktır."
+    : "Üye olmadan alışveriş yapabilirsiniz. Sipariş ve varsa QR bilet bilgileriniz girdiğiniz e-posta adresine gönderilir.";
   summary.innerHTML = rows.map(item => `<div><span>${escapeHtml(translateVariationLabel(item.variation))} x ${item.qty}</span><strong>${money(item.variation.price * item.qty)}</strong></div>`).join("") + `<div class="total"><span>${tx("total")}</span><strong>${money(cartTotal())}</strong></div><a class="dm-shop-button subtle" href="${withLang("/sepet/")}">${tx("editCart")}</a>`;
   const paymentMethodField = form.querySelector('[name="payment_method"]');
   const paymentFields = form.querySelector('.dm-payment-fields');
+  const cardNumberField = form.querySelector('[name="cc_no"]');
+  const expiryDateField = form.querySelector('[name="expiry_date"]');
+  const expiryMonthField = form.querySelector('[name="expiry_month"]');
+  const expiryYearField = form.querySelector('[name="expiry_year"]');
+  const syncExpiryFields = () => {
+    const digits = String(expiryDateField?.value || "").replace(/\D/g, "").slice(0, 4);
+    if (expiryDateField) expiryDateField.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+    const month = Number(digits.slice(0, 2));
+    const year = digits.length === 4 ? 2000 + Number(digits.slice(2)) : 0;
+    const now = new Date();
+    const valid = digits.length === 4 && month >= 1 && month <= 12 && (year > now.getFullYear() || (year === now.getFullYear() && month >= now.getMonth() + 1));
+    if (expiryMonthField) expiryMonthField.value = valid ? String(month).padStart(2, "0") : "";
+    if (expiryYearField) expiryYearField.value = valid ? String(year) : "";
+    expiryDateField?.setCustomValidity(valid || !digits.length ? "" : tx("invalidExpiry"));
+    return valid;
+  };
+  expiryDateField?.addEventListener("input", syncExpiryFields);
+  expiryDateField?.addEventListener("blur", syncExpiryFields);
+  const syncCardNumber = () => {
+    if (!cardNumberField) return;
+    const cursor = cardNumberField.selectionStart ?? cardNumberField.value.length;
+    const digitsBeforeCursor = cardNumberField.value.slice(0, cursor).replace(/\D/g, "").length;
+    const digits = cardNumberField.value.replace(/\D/g, "").slice(0, 19);
+    cardNumberField.value = (digits.match(/.{1,4}/g) || []).join(" ");
+    const nextCursor = Math.min(cardNumberField.value.length, digitsBeforeCursor + Math.floor(Math.max(0, digitsBeforeCursor - 1) / 4));
+    cardNumberField.setSelectionRange(nextCursor, nextCursor);
+  };
+  cardNumberField?.addEventListener("input", syncCardNumber);
+  cardNumberField?.addEventListener("blur", syncCardNumber);
   const syncPaymentFields = () => {
     const isHalkode = paymentMethodField?.value === "halkode";
     if (paymentFields) paymentFields.hidden = !isHalkode;
-    paymentFields?.querySelectorAll("input").forEach(input => { input.required = isHalkode; });
+    paymentFields?.querySelectorAll('input:not([type="hidden"])').forEach(input => { input.required = isHalkode; });
   };
   paymentMethodField?.addEventListener("change", syncPaymentFields);
   syncPaymentFields();
@@ -1064,20 +1250,31 @@ function initCheckout() {
     const data = Object.fromEntries(new FormData(form).entries());
     const paymentMethod = data.payment_method || "local-test";
     if (paymentMethod === "halkode") {
+      syncCardNumber();
+      if (!syncExpiryFields()) {
+        form.dataset.submitting = "false";
+        expiryDateField?.setCustomValidity(tx("invalidExpiry"));
+        expiryDateField?.reportValidity();
+        return;
+      }
+      const paymentData = Object.fromEntries(new FormData(form).entries());
+      saveProfile({ ...profile(), name: data.name, email: data.email, phone: data.phone });
       const nameParts = String(data.name || "Musteri").trim().split(/\s+/);
       const firstName = nameParts.shift() || "Musteri";
       const lastName = nameParts.join(" ");
       fetch(HALKODE_START_ENDPOINT, {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(internalItems ? { Authorization: `Bearer ${checkoutSession.token}` } : {}) },
+        headers: { "Content-Type": "application/json", ...(internalItems && signedInCheckout ? { Authorization: `Bearer ${checkoutSession.token}` } : {}) },
         body: JSON.stringify({
           amount: cartTotal(),
           currency: "TRY",
           email: data.email,
           name: firstName,
           surname: lastName,
+          phone: data.phone,
+          note: data.note,
           items: cartRows().map(item => item.catalogVariationId
-            ? { name: item.variation.label, price: Number(item.variation.price), quantity: Number(item.qty || 1), product_id: item.productSourceId, catalog_variation_id: Number(item.catalogVariationId) }
+            ? { name: item.variation.label, price: Number(item.variation.price), quantity: Number(item.qty || 1), product_id: item.productSourceId, catalog_variation_id: Number(item.catalogVariationId), ...(item.registrationReference ? { registration_reference: item.registrationReference } : {}) }
             : { name: translateVariationLabel(item.variation), price: Number(item.variation.price), quantity: Number(item.qty || 1), product_id: cartWooProductId(item) || null, variation_id: Number(item.variation.id) || null })
         })
       }).then(async response => {
@@ -1090,7 +1287,7 @@ function initCheckout() {
           const input = document.createElement("input");
           input.type = "hidden";
           input.name = name;
-          input.value = name === "invoice_id" ? payload.invoice_id : String(data[name] || "");
+          input.value = name === "invoice_id" ? payload.invoice_id : String(paymentData[name] || "");
           paymentForm.appendChild(input);
         });
         document.body.appendChild(paymentForm);
@@ -1126,6 +1323,7 @@ function initNavigation() {
   const visible = ["admin", "superadmin"].includes(session?.role);
   document.querySelectorAll("[data-admin-nav]").forEach(link => { link.hidden = !visible; });
   localizeChrome();
+  window.DMAuthNav?.refresh();
 }
 
 function setShopLanguage(language) {
@@ -1138,13 +1336,17 @@ function setShopLanguage(language) {
 
 function localizeChrome() {
   document.documentElement.lang = currentLang;
-  const navLinks = document.querySelectorAll(".dm-nav a");
-  if (navLinks[0]) navLinks[0].textContent = tx("navHome");
-  if (navLinks[1]) navLinks[1].textContent = tx("navNews");
-  if (navLinks[2]) navLinks[2].textContent = tx("navShop");
-  if (navLinks[3]) navLinks[3].textContent = tx("navAccount");
-  if (navLinks[4]) navLinks[4].textContent = tx("navAdmin");
   const nav = document.querySelector(".dm-nav");
+  const navHome = nav?.querySelector('a[href="/"]');
+  const navNews = nav?.querySelector('a[href^="/haberler/"]');
+  const navShop = nav?.querySelector('a[href^="/magaza/"]');
+  const navAccount = nav?.querySelector('a[data-auth-nav], a[href*="mode=register"]');
+  const navAdmin = nav?.querySelector("[data-admin-nav]");
+  if (navHome) navHome.textContent = tx("navHome");
+  if (navNews) navNews.textContent = tx("navNews");
+  if (navShop) navShop.textContent = tx("navShop");
+  if (navAccount) navAccount.textContent = auth() ? tx("navLogout") : tx("navAccount");
+  if (navAdmin) navAdmin.textContent = tx("navAdmin");
   if (nav && !document.querySelector("[data-dm-language-switcher]")) {
     const switcher = document.createElement("div");
     switcher.className = "dm-language-switcher";
@@ -1161,7 +1363,7 @@ function localizeChrome() {
     const copy = intro.querySelector("p");
     const ticket = intro.querySelector(".dm-ticket");
     if (kicker) kicker.textContent = tx("storeKicker");
-    if (ticket) ticket.textContent = tx("cartView");
+    if (ticket && !ticket.hasAttribute("data-preserve-label")) ticket.textContent = tx("cartView");
     if (location.pathname.startsWith("/urun/ankara-dans-festivali-fullpass")) {
       if (heading) heading.textContent = tx("productTitle");
       if (copy) copy.textContent = tx("productMeta");
@@ -1229,12 +1431,11 @@ function initAdmin() {
   const totalVariations = productsForAdmin.reduce((sum, product) => sum + productVariations(product).length, 0);
   const admin = wrap;
   admin.className = "dm-admin-panel dm-shop-panel";
-  admin.innerHTML = `<div class="dm-account-session"><span>Merhaba, <strong>${escapeHtml(session.name || session.email)}</strong></span><button class="dm-link-button" type="button" data-admin-logout>Çıkış</button></div><div class="dm-account-heading"><div><span class="dm-shop-badge">Super Admin</span><h2>Yönetim</h2></div></div>
+  admin.innerHTML = `<div class="dm-account-session"><span>Merhaba, <strong>${escapeHtml(session.name || session.email)}</strong></span></div><div class="dm-account-heading"><div><span class="dm-shop-badge">Super Admin</span><h2>Yönetim</h2></div></div>
     <div class="dm-admin-home" data-admin-home><button class="dm-admin-card" type="button" data-admin-open="orders"><span>Siparişler</span><strong>${saved.length}</strong><div><em>Teslim edilen: ${completedOrders}</em><em>Bekleyen: ${waitingOrders}</em><em>Tahsilat: ${money(paidSaved.reduce((sum, order) => sum + paidOrderTotal(order), 0))}</em></div></button><button class="dm-admin-card" type="button" data-admin-open="users"><span>Kullanıcılar</span><strong>${appAccounts().length}</strong><div><em>Etkinlik yetkili: ${eventEnabledUsers}</em><em>Admin / editör: ${adminUsers}</em><em>Eşleşme: ${Array.isArray(window.DM_LIVE_USERS?.identityMap) ? window.DM_LIVE_USERS.identityMap.length : 0}</em></div></button><button class="dm-admin-card" type="button" data-admin-open="products"><span>Satış ürünleri</span><strong data-admin-product-count>${publishedProducts}</strong><div><em>Toplam ürün: ${productsForAdmin.length}</em><em>Varyasyon: ${totalVariations}</em><em>Satışa açık ürünler</em></div></button></div>
     <section class="dm-admin-detail" data-admin-view="orders" hidden><div class="dm-admin-detail-head"><button class="dm-mini-button" type="button" data-admin-back>Yönetim ana ekranı</button><div><h3>Sipariş takibi</h3><span data-order-filter-count></span></div></div><form class="dm-order-filters" data-order-filters><label>Ürün<select name="product"><option value="">Tüm ürünler</option>${orderProductOptions(saved).map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("")}</select></label><label>Durum<select name="payment"><option value="paid">Ödemesi alınmış</option><option value="all">Tüm siparişler</option><option value="unpaid">Ödenmemiş / iptal / iade</option></select></label><label>Başlangıç<input type="date" name="from"></label><label>Bitiş<input type="date" name="to"></label><button class="dm-mini-button" type="button" data-clear-order-filters>Temizle</button></form><div class="dm-admin-filter-stats"><div><span>Filtrelenen sipariş</span><strong data-admin-order-count>${paidSaved.length}</strong></div><div><span>Tahsil edilen satış</span><strong data-admin-order-total>${money(paidSaved.reduce((sum, order) => sum + paidOrderTotal(order), 0))}</strong></div><div><span>ADF'ye aktarılacak</span><strong data-admin-adf-transfer-count>${saved.filter(order => order.transferEligible).length}</strong></div></div><div class="dm-admin-order-list" data-admin-order-list></div></section>
     <section class="dm-admin-detail" data-admin-view="users" hidden><div class="dm-admin-detail-head"><button class="dm-mini-button" type="button" data-admin-back>Yönetim ana ekranı</button><div><h3>App kullanıcıları</h3><span data-app-user-count></span></div></div><form class="dm-user-filters" data-app-user-filters><label>Rol<select name="role"><option value="">Tüm roller</option><option value="superadmin">Super admin</option><option value="admin">Admin / editör</option><option value="customer">Müşteri</option></select></label><label>Etkinlik yetkisi<select name="event"><option value="">Hepsi</option><option value="yes">Yetkisi var</option><option value="no">Yetkisi yok</option></select></label></form><div class="dm-app-user-summary" data-app-user-summary></div><div class="dm-app-user-list" data-app-user-list></div></section>
     <section class="dm-admin-detail" data-admin-view="products" hidden><div class="dm-admin-detail-head"><button class="dm-mini-button" type="button" data-admin-back>Yönetim ana ekranı</button><div><h3>Satış ürünleri</h3><span>Ürün oluşturma ve düzenleme</span></div></div><div class="dm-admin-grid"><form class="dm-admin-product-form" data-admin-product-form><div class="dm-admin-section-title"><h3>Satış ürünü</h3></div><div class="dm-admin-block"><h4>Ürün bilgisi</h4><div class="dm-form-grid compact"><label>Ürün adı<input name="title" required placeholder="Örn. Ankara Dans Festivali"></label><label>Başlangıç fiyatı<input name="price" type="number" min="0" step="1" required></label><label>Satış durumu<select name="status"><option value="published">Satışa açık</option><option value="draft">Taslak</option></select></label><label>Ürün fotoğrafı<input name="image" type="file" accept="image/*" data-admin-image-input></label></div><label>Kısa açıklama<textarea name="description" rows="2"></textarea></label><div class="dm-admin-image-preview" data-admin-image-preview>Fotoğraf seçilmedi</div></div><div class="dm-admin-block"><div class="dm-builder-heading"><h4>Seçenek grupları</h4><button class="dm-mini-button" type="button" data-add-attribute>+ Ekle</button></div><div data-attribute-list></div></div><div class="dm-admin-block"><div class="dm-builder-heading"><h4>Satış seçenekleri</h4><button class="dm-mini-button" type="button" data-add-variation>+ Ekle</button></div><div data-variation-list></div></div><div class="dm-admin-submit-row"><button class="dm-shop-button" type="submit">Kaydet</button><span class="dm-shop-note" data-admin-product-note></span></div></form><div class="dm-admin-side"><section><h3>Ürünler</h3><div class="dm-admin-products" data-admin-products></div></section></div></div></section>`;
-  admin.querySelector("[data-admin-logout]").addEventListener("click", () => { saveAuth(null); initNavigation(); initAdmin(); });
   const adminHome = admin.querySelector("[data-admin-home]");
   const showAdminView = name => {
     adminHome.hidden = !!name;
@@ -1718,17 +1919,20 @@ function initAdmin() {
   });
 }
 function initAccount() {
-  const wrap = document.querySelector("[data-account]");
+  const wrap = document.querySelector("section[data-account]");
   if (!wrap) return;
   initNavigation();
   const session = auth();
   if (!session) {
-    wrap.innerHTML = `<section class="dm-shop-panel dm-auth-panel"><span class="dm-shop-badge">Hesabım</span><h1>Hesabına giriş yap</h1><p>Dans Magazin hesabınla giriş yaparak siparişlerini ve profil bilgilerini gör.</p><form class="dm-auth-form" data-login-form><label>E-posta<input name="email" type="email" required autocomplete="email" placeholder="ornek@mail.com"></label><label>Parola<input name="password" type="password" required autocomplete="current-password" placeholder="Parolanız"></label><div class="dm-auth-actions"><button class="dm-shop-button" type="submit">Giriş yap</button><button class="dm-link-button" data-forgot-password type="button">Şifremi unuttum</button></div><p class="dm-shop-note" data-auth-note></p></form></section>`;
+    wrap.innerHTML = `<div class="dm-auth-choice-grid">
+      <section class="dm-shop-panel dm-auth-panel"><span class="dm-shop-badge">Mevcut hesap</span><h1>Giriş yap</h1><p>Siparişlerinizi ve biletlerinizi görüntülemek için hesabınıza girin.</p><form class="dm-auth-form" data-login-form><label>E-posta<input name="email" type="email" required autocomplete="email" placeholder="ornek@mail.com"></label><label>Parola<input name="password" type="password" required autocomplete="current-password" placeholder="Parolanız"></label><div class="dm-auth-actions"><button class="dm-shop-button" type="submit">Giriş yap</button><button class="dm-link-button" data-forgot-password type="button">Şifremi unuttum</button></div><p class="dm-shop-note" data-login-note role="status"></p></form></section>
+      <section class="dm-shop-panel dm-auth-panel dm-register-panel"><span class="dm-shop-badge">Yeni hesap</span><h2>Ücretsiz üye ol</h2><p>Hesabınızı oluşturun; satın aldığınız biletler web ve uygulama hesabınızda birlikte görünsün.</p><form class="dm-auth-form" data-register-form><label>Ad soyad<input name="name" required autocomplete="name" minlength="2" maxlength="120" placeholder="Adınız ve soyadınız"></label><label>E-posta<input name="email" type="email" required autocomplete="email" placeholder="ornek@mail.com"></label><label>Parola<input name="password" type="password" required autocomplete="new-password" minlength="8" placeholder="En az 8 karakter"></label><label>Parola tekrar<input name="password_confirm" type="password" required autocomplete="new-password" minlength="8" placeholder="Parolanızı tekrar yazın"></label><label class="dm-consent"><input name="consent" type="checkbox" required><span><a href="${withLang("/kvkk/")}">KVKK</a>, <a href="${withLang("/gizlilik-politikasi/")}">Gizlilik Politikası</a> ve <a href="${withLang("/sartlar-ve-kosullar/")}">kullanım koşullarını</a> okudum.</span></label><div class="dm-auth-actions"><button class="dm-shop-button" type="submit">Hesap oluştur</button></div><p class="dm-shop-note" data-register-note role="status"></p></form></section>
+    </div>`;
     wrap.querySelector("[data-login-form]").addEventListener("submit", async event => {
       event.preventDefault();
       const data = Object.fromEntries(new FormData(event.currentTarget).entries());
       const form = event.currentTarget;
-      const note = wrap.querySelector("[data-auth-note]");
+      const note = wrap.querySelector("[data-login-note]");
       const submit = form.querySelector("button[type='submit']");
       submit.disabled = true;
       submit.textContent = "Kontrol ediliyor...";
@@ -1752,7 +1956,7 @@ function initAccount() {
     });
     wrap.querySelector("[data-forgot-password]").addEventListener("click", async () => {
       const form = wrap.querySelector("[data-login-form]");
-      const note = wrap.querySelector("[data-auth-note]");
+      const note = wrap.querySelector("[data-login-note]");
       const email = form.querySelector("[name='email']").value.trim();
       if (!email) {
         note.textContent = "Şifre sıfırlama için e-posta adresinizi yazın.";
@@ -1760,11 +1964,43 @@ function initAccount() {
       }
       try {
         const payload = await requestPasswordReset(email);
-        note.textContent = payload.message || "Şifre sıfırlama talebiniz alındı.";
+        note.textContent = payload.detail || payload.message || "Şifre sıfırlama talebiniz alındı.";
       } catch (error) {
         note.textContent = error.message || "Şifre sıfırlama talebi alınamadı.";
       }
     });
+    const registerForm = wrap.querySelector("[data-register-form]");
+    registerForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const data = Object.fromEntries(new FormData(registerForm).entries());
+      const note = wrap.querySelector("[data-register-note]");
+      const submit = registerForm.querySelector("button[type='submit']");
+      if (data.password !== data.password_confirm) {
+        note.textContent = "Parolalar birbiriyle eşleşmiyor.";
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = "Hesap oluşturuluyor...";
+      try {
+        const createdSession = await registerWithApi(data.name, data.email, data.password);
+        saveProfile(profileFromSession(createdSession));
+        saveAuth(createdSession);
+        initNavigation();
+        if (new URLSearchParams(location.search).get("return") === "/odeme/") {
+          location.href = withLang("/odeme/");
+          return;
+        }
+        loadHalkodeAdminOrders().finally(initAccount);
+      } catch (error) {
+        note.textContent = error.message || "Üyelik oluşturulamadı.";
+        submit.disabled = false;
+        submit.textContent = "Hesap oluştur";
+      }
+    });
+    if (new URLSearchParams(location.search).get("mode") === "register") {
+      wrap.querySelector(".dm-register-panel")?.scrollIntoView({ block: "start" });
+      registerForm.querySelector("[name='name']")?.focus();
+    }
     return;
   }
   const savedProfile = { ...profile(), email: session.email || profile().email, name: session.name || profile().name };
@@ -1772,7 +2008,7 @@ function initAccount() {
   const accountEmpty = savedProfile.email
     ? `<div class="dm-empty-state"><h3>Sipariş bulunmuyor</h3><p>Bu e-posta adresine ait sipariş görünmüyor.</p><a class="dm-shop-button" href="/magaza/">Mağazaya git</a></div>`
     : `<div class="dm-empty-state"><h3>Profil e-postası gerekli</h3><p>Siparişlerinizi görmek için profil e-postanızı kaydedin.</p></div>`;
-  wrap.innerHTML = `<div class="dm-account-session"><span>Merhaba, <strong>${escapeHtml(savedProfile.name || savedProfile.email)}</strong></span><button class="dm-link-button" type="button" data-logout>Çıkış</button></div><div class="dm-account-layout">
+  wrap.innerHTML = `<div class="dm-account-session"><span>Merhaba, <strong>${escapeHtml(savedProfile.name || savedProfile.email)}</strong></span></div><div class="dm-account-layout">
     <form class="dm-shop-panel dm-profile-form" data-profile-form>
       <div class="dm-account-heading"><div><span class="dm-shop-badge">Profil</span><h2>Profil ayarları</h2></div></div>
       <div class="dm-form-grid">
@@ -1806,7 +2042,6 @@ function initAccount() {
   };
   renderInvoiceFields();
   wrap.querySelector("[data-invoice-type]").addEventListener("change", renderInvoiceFields);
-  wrap.querySelector("[data-logout]").addEventListener("click", () => { saveAuth(null); initNavigation(); initAccount(); });
   wrap.querySelector("[data-profile-form]").addEventListener("submit", event => {
     event.preventDefault();
     const formData = Object.fromEntries(new FormData(event.currentTarget).entries());
@@ -1845,6 +2080,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   removeStagingArtifacts();
   initNavigation();
   await loadCommerceShopProducts();
+  pruneInactiveCartItems();
   initShop();
   await loadCatalogProduct();
   initProduct();

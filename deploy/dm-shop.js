@@ -277,12 +277,53 @@ async function loadCatalogProduct() {
   const sourceId = String(current?.variations?.[0]?.productId || "").trim();
   if (!sourceId) return;
   try {
-    const response = await fetch("https://api2.dansmagazin.net/commerce/products", { headers: { Accept: "application/json" } });
+    const [response, visibilityResponse] = await Promise.all([
+      fetch("https://api2.dansmagazin.net/commerce/products", { headers: { Accept: "application/json" }, cache: "no-store" }),
+      fetch("https://api2.dansmagazin.net/commerce/legacy-visibility", { headers: { Accept: "application/json" }, cache: "no-store" }).catch(() => null),
+    ]);
+    if (visibilityResponse?.ok) {
+      const visibilityPayload = await visibilityResponse.json().catch(() => ({}));
+      const state = (visibilityPayload.items || []).find(row => String(row.product_id || "") === sourceId);
+      if (state) window.DM_LEGACY_PRODUCT_ACTIVE = state.is_active !== false;
+    }
     if (!response.ok) return;
     const payload = await response.json();
-    const item = (payload.items || []).find(row => String(row.source_product_id || "") === sourceId);
+    const item = (payload.items || []).find(row =>
+      String(row.source_product_id || "") === sourceId || String(row.legacy_woo_product_id || "") === sourceId,
+    );
     if (!item) return;
-    window.DM_PRODUCT = { ...current, title: item.name || current.title, description: item.description || current.description, image: item.image_url || current.image };
+    const catalogVariations = new Map(
+      (item.variations || []).map(variation => [String(variation.source_variation_id || ""), variation]),
+    );
+    const variations = (current.variations || []).map(variation => {
+      const catalogVariation = catalogVariations.get(String(variation.id || ""));
+      if (!catalogVariation) return variation;
+      return {
+        ...variation,
+        price: Number(catalogVariation.price || 0),
+        catalogVariationId: Number(catalogVariation.id),
+        productSourceId: String(item.source_product_id || sourceId),
+      };
+    });
+    window.DM_PRODUCT = {
+      ...current,
+      title: item.name || current.title,
+      description: item.description || current.description,
+      image: item.image_url || current.image,
+      variations,
+    };
+
+    const refreshedCart = cart().map(cartItem => {
+      const variation = variations.find(candidate => String(candidate.id) === String(cartItem.id));
+      if (!variation?.catalogVariationId) return cartItem;
+      return {
+        ...cartItem,
+        catalogVariationId: variation.catalogVariationId,
+        productSourceId: variation.productSourceId,
+        variationSnapshot: { ...(cartItem.variationSnapshot || {}), ...variation },
+      };
+    });
+    saveCart(refreshedCart);
   } catch (_) {
     // Keep the page's embedded snapshot available when the catalog API is unavailable.
   }
@@ -344,18 +385,25 @@ async function loadCommerceAdminProducts() {
       createdAt: item.updated_at || "",
     }));
     if (token) {
-      const [wooResponse, eventResponse] = await Promise.all([
+      const [wooResponse, eventResponse, visibilityResponse] = await Promise.all([
         fetch("https://api2.dansmagazin.net/admin/commerce/woo/preview?per_page=100", { headers: { Accept: "application/json", "X-Admin-Token": token }, cache: "no-store" }).catch(() => null),
         fetch("https://api2.dansmagazin.net/admin/events/items?limit=500", { headers: { Accept: "application/json", "X-Admin-Token": token }, cache: "no-store" }).catch(() => null),
+        fetch("https://api2.dansmagazin.net/commerce/legacy-visibility", { headers: { Accept: "application/json" }, cache: "no-store" }).catch(() => null),
       ]);
+      const visibilityPayload = visibilityResponse?.ok ? await visibilityResponse.json().catch(() => ({})) : {};
+      const legacyVisibility = new Map((visibilityPayload.items || []).map(item => [String(item.product_id), item.is_active !== false]));
+      window.DM_LEGACY_VISIBILITY = legacyVisibility;
+      const known = new Map(liveEventProducts().map(item => [String(item.id), item]));
       if (wooResponse?.ok) {
         const wooPayload = await wooResponse.json().catch(() => ({}));
-        const known = new Map(liveEventProducts().map(item => [String(item.id), item]));
         window.DM_WOO_CATALOG = (wooPayload.items || []).map(item => {
           const id = String(item.source_product_id || "");
           const fallback = known.get(id) || {};
-          return { ...fallback, id: `woo-${id}`, sourceProductId: id, title: item.name || fallback.title || "WooCommerce ürünü", price: Number(item.price || fallback.price || 0), description: item.short_description || item.description || fallback.description || "", status: item.status === "publish" ? "published" : "draft", readonly: true, woo: true, productUrl: item.permalink || fallback.productUrl || "/magaza/", variations: fallback.variations || [], attributes: fallback.attributes || [], image: fallback.image || "" };
+          const active = legacyVisibility.has(id) ? legacyVisibility.get(id) : item.status === "publish";
+          return { ...fallback, id: `woo-${id}`, sourceProductId: id, title: item.name || fallback.title || "WooCommerce ürünü", price: Number(item.price || fallback.price || 0), description: item.short_description || item.description || fallback.description || "", status: active ? "published" : "draft", readonly: true, woo: true, productUrl: item.permalink || fallback.productUrl || "/magaza/", variations: fallback.variations || [], attributes: fallback.attributes || [], image: fallback.image || "" };
         });
+      } else {
+        window.DM_WOO_CATALOG = [...known.entries()].map(([id, item]) => ({ ...item, id: `woo-${id}`, sourceProductId: id, status: legacyVisibility.has(id) && !legacyVisibility.get(id) ? "draft" : "published", woo: true }));
       }
       if (eventResponse?.ok) {
         const eventPayload = await eventResponse.json().catch(() => ({}));
@@ -670,12 +718,45 @@ const cartWooProductId = item => {
   const raw = String(item?.testProductId || "");
   return raw.startsWith("woo-") ? raw.slice(4) : "";
 };
+const isLegacyProductActive = productId => {
+  const id = String(productId || "").trim();
+  if (!id) return true;
+  const visibility = window.DM_LEGACY_VISIBILITY;
+  return !(visibility instanceof Map) || !visibility.has(id) || visibility.get(id) !== false;
+};
+function pruneInactiveCartItems() {
+  const activeCatalogVariationIds = new Set(
+    (window.DM_PUBLIC_CATALOG || []).flatMap(product =>
+      (product.variations || []).map(variation => Number(variation.id)),
+    ),
+  );
+  const items = cart();
+  const filtered = items.filter(item => {
+    if (item.catalogVariationId && !activeCatalogVariationIds.has(Number(item.catalogVariationId))) return false;
+    return isLegacyProductActive(cartWooProductId(item));
+  });
+  if (filtered.length !== items.length) saveCart(filtered);
+}
 function cartTotal() {
   return cartRows().reduce((sum, item) => sum + item.variation.price * item.qty, 0);
 }
 function initProduct() {
   const form = document.querySelector("[data-product-form]");
   if (!form) return;
+  const legacyProductId = String(window.DM_PRODUCT?.variations?.[0]?.productId || "").trim();
+  if (!isLegacyProductActive(legacyProductId)) {
+    form.querySelectorAll("input, select, button").forEach(control => { control.disabled = true; });
+    const submit = form.querySelector("button[type='submit']");
+    if (submit) submit.textContent = "Satışa kapalı";
+    const note = document.querySelector("[data-shop-note]");
+    if (note) note.textContent = "Bu ürünün satışı kapalıdır.";
+    return;
+  }
+  if (window.DM_LEGACY_PRODUCT_ACTIVE === false) {
+    const buy = document.querySelector(".dm-product-buy");
+    if (buy) buy.innerHTML = `<span class="dm-shop-badge">Satışa kapalı</span><h2>${escapeHtml(window.DM_PRODUCT?.title || "Ürün")}</h2><p>Bu ürün artık satışta değil.</p><a class="dm-shop-button subtle" href="${withLang("/magaza/")}">Mağazaya dön</a>`;
+    return;
+  }
   const packet = form.querySelector("[data-product-packet]");
   const nights = form.querySelector("[data-product-nights]");
   const room = form.querySelector("[data-product-room]");
@@ -755,6 +836,8 @@ function initProduct() {
       nextCart.push({
         id: variation.id,
         qty: quantity,
+        catalogVariationId: variation.catalogVariationId || null,
+        productSourceId: variation.productSourceId || "",
         productId: variation.productId || "",
         productTitle: variation.title || window.DM_PRODUCT?.title || "Ürün",
         productDescription: window.DM_PRODUCT?.description || "",
@@ -770,7 +853,6 @@ function initProduct() {
   });
 }
 async function loadCommerceShopProducts() {
-  if (!document.querySelector("[data-shop-catalog]")) return;
   try {
     const [response, visibilityResponse] = await Promise.all([
       fetch("https://api2.dansmagazin.net/commerce/products", { headers: { Accept: "application/json" }, cache: "no-store" }),
@@ -854,8 +936,16 @@ function renderSharedShop() {
     return;
   }
   if (!products) {
+    if (legacy) {
+      legacy.hidden = false;
+      legacy.style.display = "";
+    }
     catalog.innerHTML = `<p class="dm-shop-note" role="status">Diğer ürünler şu anda yüklenemedi. Mevcut etkinlik biletleri aşağıdadır.</p>`;
     return;
+  }
+  if (legacy) {
+    legacy.hidden = false;
+    legacy.style.display = "";
   }
   hideSupersededLegacyProducts(products);
   if (!products.length) return;
@@ -956,8 +1046,11 @@ function initCheckout() {
       const title = halkodeState === "paid" ? tx("paymentSuccess") : halkodeState === "pending" ? tx("paymentPending") : tx("paymentFailed");
       const orderItems = rows.length ? rows : (orders().find(order => order.id === halkodeInvoice)?.items || []);
       const hasInternalProduct = orderItems.some(item => item.catalogVariationId);
+      const hasSignedInAccount = Boolean(auth()?.token && auth()?.email);
       const message = halkodeState === "paid" && hasInternalProduct
-        ? "Ödemeniz doğrulandı. Siparişinizi Hesabım bölümünde görebilirsiniz."
+        ? hasSignedInAccount
+          ? "Ödemeniz doğrulandı. Siparişinizi Hesabım bölümünde görebilirsiniz."
+          : "Ödemeniz doğrulandı. Sipariş ve varsa QR bilet bilgileriniz e-posta adresinize gönderilecektir."
         : halkodeState === "paid" && orderItems.length ? tx("paymentSuccessText")
         : halkodeState === "paid" ? "Ödemeniz doğrulandı. Sipariş numaranızı saklayın." : halkodeState === "pending" ? tx("paymentPendingText") : tx("paymentFailedText");
       result.innerHTML = `<span class="dm-shop-badge">Halk Öde</span><h2>${title}</h2><p>${message}</p>${halkodeInvoice ? `<p>${tx("transactionNo")}: <strong>${escapeHtml(halkodeInvoice)}</strong></p>` : ""}<div class="dm-shop-actions">${halkodeState === "paid" && orderItems.length && !hasInternalProduct ? `<a class="dm-shop-button" data-open-app-tickets href="dansmagazin://profile/tickets">${tx("myTickets")}</a>` : ""}<a class="dm-shop-button subtle" href="${withLang(hasInternalProduct ? "/magaza/" : "/urun/ankara-dans-festivali-fullpass/")}">${hasInternalProduct ? tx("backToShop") : tx("backToProduct")}</a></div>`;
@@ -972,12 +1065,8 @@ function initCheckout() {
   }
   const internalItems = rows.some(item => item.catalogVariationId);
   const checkoutSession = auth();
-  if (internalItems && (!checkoutSession?.token || !checkoutSession?.email)) {
-    summary.innerHTML = `<p>Bu ürünün siparişini hesabınıza bağlamak için giriş yapın.</p><a class="dm-shop-button" href="${withLang("/hesabim/?return=%2Fodeme%2F")}">Giriş yap</a>`;
-    form.hidden = true;
-    return;
-  }
-  if (internalItems && form.dataset.sessionVerified !== checkoutSession.token) {
+  const signedInCheckout = Boolean(checkoutSession?.token && checkoutSession?.email);
+  if (internalItems && signedInCheckout && form.dataset.sessionVerified !== checkoutSession.token) {
     form.hidden = true;
     summary.innerHTML = "<p>Oturum kontrol ediliyor...</p>";
     fetch(AUTH_ME_ENDPOINT, { headers: { Authorization: `Bearer ${checkoutSession.token}` }, cache: "no-store" })
@@ -1019,11 +1108,21 @@ function initCheckout() {
     const field = form.querySelector(`[name="${name}"]`);
     if (field && savedProfile[name]) field.value = savedProfile[name];
   });
-  if (internalItems) {
+  if (internalItems && signedInCheckout) {
     const emailField = form.querySelector('[name="email"]');
     emailField.value = checkoutSession.email;
     emailField.readOnly = true;
   }
+  let guestNote = form.querySelector("[data-guest-checkout-note]");
+  if (!guestNote) {
+    guestNote = document.createElement("p");
+    guestNote.className = "dm-shop-note";
+    guestNote.dataset.guestCheckoutNote = "";
+    form.querySelector("p:not(.dm-shop-note)")?.after(guestNote);
+  }
+  guestNote.textContent = signedInCheckout
+    ? "Siparişiniz giriş yaptığınız DansMagazin hesabına bağlanacaktır."
+    : "Üye olmadan alışveriş yapabilirsiniz. Sipariş ve varsa QR bilet bilgileriniz girdiğiniz e-posta adresine gönderilir.";
   summary.innerHTML = rows.map(item => `<div><span>${escapeHtml(translateVariationLabel(item.variation))} x ${item.qty}</span><strong>${money(item.variation.price * item.qty)}</strong></div>`).join("") + `<div class="total"><span>${tx("total")}</span><strong>${money(cartTotal())}</strong></div><a class="dm-shop-button subtle" href="${withLang("/sepet/")}">${tx("editCart")}</a>`;
   const paymentMethodField = form.querySelector('[name="payment_method"]');
   const paymentFields = form.querySelector('.dm-payment-fields');
@@ -1043,18 +1142,21 @@ function initCheckout() {
     const data = Object.fromEntries(new FormData(form).entries());
     const paymentMethod = data.payment_method || "local-test";
     if (paymentMethod === "halkode") {
+      saveProfile({ ...profile(), name: data.name, email: data.email, phone: data.phone });
       const nameParts = String(data.name || "Musteri").trim().split(/\s+/);
       const firstName = nameParts.shift() || "Musteri";
       const lastName = nameParts.join(" ");
       fetch(HALKODE_START_ENDPOINT, {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(internalItems ? { Authorization: `Bearer ${checkoutSession.token}` } : {}) },
+        headers: { "Content-Type": "application/json", ...(internalItems && signedInCheckout ? { Authorization: `Bearer ${checkoutSession.token}` } : {}) },
         body: JSON.stringify({
           amount: cartTotal(),
           currency: "TRY",
           email: data.email,
           name: firstName,
           surname: lastName,
+          phone: data.phone,
+          note: data.note,
           items: cartRows().map(item => item.catalogVariationId
             ? { name: item.variation.label, price: Number(item.variation.price), quantity: Number(item.qty || 1), product_id: item.productSourceId, catalog_variation_id: Number(item.catalogVariationId) }
             : { name: translateVariationLabel(item.variation), price: Number(item.variation.price), quantity: Number(item.qty || 1), product_id: cartWooProductId(item) || null, variation_id: Number(item.variation.id) || null })
@@ -1697,7 +1799,7 @@ function initAdmin() {
   });
 }
 function initAccount() {
-  const wrap = document.querySelector("[data-account]");
+  const wrap = document.querySelector("section[data-account]");
   if (!wrap) return;
   initNavigation();
   const session = auth();
@@ -1824,6 +1926,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   removeStagingArtifacts();
   initNavigation();
   await loadCommerceShopProducts();
+  pruneInactiveCartItems();
   initShop();
   await loadCatalogProduct();
   initProduct();

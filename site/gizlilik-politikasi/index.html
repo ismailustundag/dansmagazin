@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/dm-modern.css?v=20261013-compact-options-14">
+  <link rel="stylesheet" href="/assets/dm-modern.css?v=20261105-expiry-1">
   <style>
     html.dm-app-mode .dm-header,
     html.dm-app-mode .dm-footer,
@@ -33,9 +33,57 @@
       if (!allowed) location.replace("/urun/ankara-dans-festivali-fullpass/?app=1");
     })();
   </script>
-  <script src="/assets/dm-shop.js?v=20261017-shared-catalog-2" defer></script>
+  <script src="/assets/dm-shop.js?v=20261114-guest-checkout-1" defer></script>
   <link rel="icon" type="image/png" href="/favicon.png?v=20261008">
-</head>
+  <style id="dm-live-help-style">
+.cbw-bubble {
+  width: auto !important;
+  min-width: 158px !important;
+  height: 56px !important;
+  padding: 0 18px !important;
+  border: 2px solid #ffd166 !important;
+  border-radius: 28px !important;
+  background: linear-gradient(135deg,#d90b42 0%,#ff5b35 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 12px 28px rgba(73,4,23,.34),0 0 0 4px rgba(255,209,102,.16) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 9px !important;
+  font-size: 0 !important;
+  font-family: Inter,system-ui,-apple-system,"Segoe UI",sans-serif !important;
+  transition: transform .2s ease,box-shadow .2s ease !important;
+}
+.cbw-bubble::before {
+  content: "🕺";
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.96);
+  display: grid;
+  place-items: center;
+  font-size: 23px;
+  line-height: 1;
+  box-shadow: 0 3px 10px rgba(67,5,22,.2);
+  transform-origin: 50% 100%;
+  animation: dm-help-dance 1.15s ease-in-out infinite;
+}
+.cbw-bubble::after { content: "Canlı Yardım"; font-size: 15px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.cbw-bubble:hover { transform: translateY(-2px) scale(1.02) !important; box-shadow: 0 16px 34px rgba(73,4,23,.42),0 0 0 5px rgba(255,209,102,.22) !important; }
+.cbw-bubble:focus-visible { outline: 3px solid #ffd166 !important; outline-offset: 3px !important; }
+@keyframes dm-help-dance {
+  0%,100% { transform: translateY(1px) rotate(-8deg); }
+  25% { transform: translateY(-5px) rotate(7deg); }
+  50% { transform: translateY(0) rotate(-3deg) scale(1.06); }
+  75% { transform: translateY(-4px) rotate(8deg); }
+}
+@media (prefers-reduced-motion:reduce) { .cbw-bubble::before { animation: none; } }
+@media (max-width:600px) {
+  .cbw-bubble { width: 52px !important; min-width: 52px !important; height: 52px !important; right: 12px !important; bottom: 12px !important; padding: 0 !important; }
+  .cbw-bubble::after { display: none !important; }
+}
+</style>
+<script src="/assets/dm-auth-nav.js?v=20261104-auth-nav-2" defer></script></head>
 <body>
   <header class="dm-header">
     <a class="dm-brand" href="/">
@@ -46,7 +94,7 @@
       <a href="/">Ana Sayfa</a>
       <a href="/haberler/">Haberler</a>
       <a href="/magaza/">Mağaza</a>
-      <a href="/hesabim/">Hesabım</a>
+      <a href="/hesabim/?mode=register">Giriş / Kayıt Ol</a>
       <a href="/yonetim/" hidden data-admin-nav>Yönetim</a>
     </nav>
   </header>
@@ -59,14 +107,30 @@
       </div>
       <a class="dm-ticket" href="/sepet/">Sepeti gör</a>
     </section>
-    <article class="dm-shop-panel dm-legal-page"><span class="dm-shop-badge">Dans Magazin</span><h1>Gizlilik Politikası</h1><p>Bu sayfanın içeriği hazırlanıyor.</p></article>
+    <article class="dm-shop-panel dm-legal-page">
+      <span class="dm-shop-badge">Son güncelleme: 19 Ekim 2026</span>
+      <h1>Gizlilik Politikası</h1>
+      <p>Dans Magazin; web sitesi, mobil uygulama ve yönetim hizmetlerinde kullanıcı gizliliğini korumayı amaçlar. Bu politika hangi verilerin işlendiğini, kullanım amaçlarını ve kullanıcı haklarını açıklar.</p>
+      <h2>İşlenen bilgiler</h2>
+      <p>Hesap oluşturulduğunda ad, kullanıcı adı, e-posta adresi, telefon numarası ve kullanıcının isteğe bağlı olarak sağladığı profil bilgileri işlenebilir. Bilet ve mağaza işlemlerinde sipariş, ödeme durumu, etkinlik, bilet ve QR kodu bilgileri tutulur. Uygulamanın güvenliği ve çalışması için cihaz, oturum, IP adresi, hata ve işlem günlükleri sınırlı süreyle kaydedilebilir.</p>
+      <h2>Kullanım amaçları</h2>
+      <p>Bilgiler; hesap ve oturum yönetimi, etkinlik ve bilet hizmetleri, satın alma işlemleri, bildirimler, kullanıcı desteği, dolandırıcılık ve kötüye kullanımın önlenmesi, yasal yükümlülüklerin yerine getirilmesi ve hizmet kalitesinin geliştirilmesi amacıyla kullanılır.</p>
+      <h2>Üçüncü taraf hizmetleri</h2>
+      <p>Ödeme, e-posta, bildirim, barındırma, analiz ve giriş hizmetleri için yetkili hizmet sağlayıcılarla yalnız gerekli bilgiler paylaşılabilir. Google, Apple ve Meta ile giriş veya entegrasyon kullanıldığında ilgili sağlayıcının izin ekranında belirtilen veriler işlenir. Dans Magazin kullanıcı verilerini reklam amacıyla satmaz.</p>
+      <h2>Saklama ve güvenlik</h2>
+      <p>Veriler hizmetin sunulması ve yasal yükümlülükler için gereken süre boyunca saklanır. Erişim kontrolleri, şifreleme ve kayıt izleme gibi makul teknik ve idari önlemler uygulanır. İnternet üzerinden hiçbir aktarım yönteminin tamamen risksiz olmadığı unutulmamalıdır.</p>
+      <h2>Kullanıcı hakları</h2>
+      <p>Kullanıcılar verilerine erişme, düzeltme, silme, işlemeyi kısıtlama ve uygun durumlarda itiraz etme talebinde bulunabilir. Hesap ve ilişkili verilerin silinmesi için <a href="/veri-silme/">Kullanıcı Verisi Silme</a> sayfasındaki adımlar izlenebilir.</p>
+      <h2>İletişim</h2>
+      <p>Gizlilik talepleri için <a href="mailto:info@dansmagazin.net">info@dansmagazin.net</a> adresine ulaşabilirsiniz.</p>
+    </article>
   </main>
   <footer class="dm-footer">
     <div class="dm-footer-brand"><span>Dans Magazin</span><span>Güvenli mağaza</span></div>
-    <nav class="dm-footer-links" aria-label="Yasal bağlantılar"><a href="/kvkk/">KVKK</a> <a href="/gizlilik-politikasi/">Gizlilik Politikası</a> <a href="/sartlar-ve-kosullar/">Şartlar ve Koşullar</a> <a href="/mesafeli-satis-sozlesmesi/">Mesafeli Satış Sözleşmesi</a> <a href="/iletisim/">İletişim</a></nav>
+    <nav class="dm-footer-links" aria-label="Yasal bağlantılar"><a href="/kvkk/">KVKK</a> <a href="/gizlilik-politikasi/">Gizlilik Politikası</a> <a href="/sartlar-ve-kosullar/">Şartlar ve Koşullar</a> <a href="/veri-silme/">Veri Silme</a> <a href="/mesafeli-satis-sozlesmesi/">Mesafeli Satış Sözleşmesi</a> <a href="/iletisim/">İletişim</a></nav>
   </footer>
   <script>
-    (() => {{
+    (() => {
       try {
         const session = JSON.parse(localStorage.getItem("dm_auth") || "null");
         const email = String(session?.email || "").trim().toLowerCase();
@@ -74,7 +138,8 @@
         const visible = ["admin", "superadmin"].includes(role);
         document.querySelectorAll("[data-admin-nav]").forEach(link => { link.hidden = !visible; });
       } catch (error) {}
-    }})();
+    })();
     </script>
+  <script src="https://mesaj.pro/widget.js" data-account="d71553be-76fb-4375-948e-dc80cb86dc0b" async></script>
 </body>
 </html>
